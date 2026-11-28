@@ -47,6 +47,9 @@ jobs:
         run: go test -race ./...
       - name: GUI glue tests (race)
         run: go test -race -tags gui ./internal/gui/... ./cmd/...
+      - name: Known vulnerabilities (govulncheck, Linux only)
+        if: runner.os == 'Linux'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -tags gui ./...
       - name: Coverage (race unit + end-to-end, merged, gated)
         run: |
           scripts/cover.sh

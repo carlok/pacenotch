@@ -260,10 +260,13 @@ make test         # race-enabled unit tests
 make test-gui     # race-enabled tests of the Fyne glue (needs cgo)
 make cover        # unit + end-to-end coverage, merged, per package and per function, gated
 make cover-html   # coverage.html from the merged profile
-make fuzz         # short fuzz runs (CI runs 30 s per target)
+make fuzz         # short fuzz runs (CI runs 30 s per target, on Linux)
 make golden       # regenerate testdata/golden; review the diff
 make screenshots  # README images in docs/
 ```
+
+CI also runs `govulncheck` on Linux; it fails the build when pacenotch's code reaches a
+known vulnerability in Go or in a dependency.
 
 pacenotch began as a bash script, kept in `reference/claude-pace.sh`. The **parity tests**
 run a copy patched only to fix the clock (`testdata/reference.sh`) and the Go binary on
