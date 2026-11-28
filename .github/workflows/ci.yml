@@ -31,8 +31,8 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: GUI build dependencies (Linux)
@@ -62,7 +62,7 @@ jobs:
         run: scripts/fuzz.sh 30s
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ runner.os }}
           path: |
@@ -71,7 +71,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload fuzz crashers
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-crashers-${{ runner.os }}
           path: internal/*/testdata/fuzz/
@@ -83,14 +83,14 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - run: scripts/build-cli.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pacenotch-cli
           path: dist/
@@ -109,17 +109,17 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: GUI build dependencies (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
       - run: scripts/build-gui.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pacenotch-gui-${{ runner.os }}
           path: dist/
@@ -133,14 +133,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5 # for the release notes header
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7 # for the release notes header
+      - uses: actions/download-artifact@v8
         with:
           pattern: pacenotch-*
           path: artifacts
           merge-multiple: true
       - run: ls -la artifacts
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: artifacts/*
           body_path: .github/release-notes-header.md
