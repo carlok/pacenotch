@@ -22,6 +22,8 @@ const (
 	LabelRefreshToken = "Expired token"
 	LabelLogin        = "Login"
 	LabelUpdates      = "Updates"
+	LabelServe        = "Local JSON"
+	LabelPort         = "Port"
 )
 
 // ShowSettings opens the Settings window. Changes apply and save right away.
@@ -29,7 +31,7 @@ func (u *UI) ShowSettings() {
 	if u.settingsWin == nil {
 		u.settingsWin = u.App.NewWindow("pacenotch settings")
 		u.settingsWin.SetCloseIntercept(u.settingsWin.Hide)
-		u.settingsWin.Resize(fyne.NewSize(500, 540))
+		u.settingsWin.Resize(fyne.NewSize(500, 680))
 	}
 	u.settingsWin.SetContent(u.settingsContent())
 	u.settingsWin.Show()
@@ -118,5 +120,32 @@ func (u *UI) settingsContent() fyne.CanvasObject {
 		Widget:   check("Check for a newer release once a day", s.CheckUpdates, func(s *Settings, v bool) { s.CheckUpdates = v }),
 		HintText: "asks GitHub for the latest release; nothing is downloaded",
 	})
+	port := widget.NewEntry()
+	port.SetText(strconv.Itoa(s.ServePort))
+	port.Validator = func(v string) error {
+		_, err := ParsePort(v)
+		return err
+	}
+	port.OnSubmitted = func(v string) {
+		if n, err := ParsePort(v); err == nil {
+			u.Update(func(s *Settings) { s.ServePort = n })
+		}
+	}
+	serving := widget.NewCheck("Serve usage on this computer only", nil)
+	serving.SetChecked(s.Serve)
+	serving.OnChanged = func(v bool) {
+		u.Update(func(s *Settings) {
+			s.Serve = v
+			if n, err := ParsePort(port.Text); err == nil {
+				s.ServePort = n // a typed port counts even without Enter
+			}
+		})
+	}
+	status := PortHint
+	if u.PortStatus != nil {
+		status = u.PortStatus()
+	}
+	form.AppendItem(&widget.FormItem{Text: LabelServe, Widget: serving, HintText: status})
+	form.AppendItem(&widget.FormItem{Text: LabelPort, Widget: port, HintText: "press Enter to apply a new port"})
 	return container.NewPadded(container.NewVScroll(form))
 }

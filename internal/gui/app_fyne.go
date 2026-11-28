@@ -16,6 +16,7 @@ import (
 	"github.com/carlok/pacenotch/internal/autostart"
 	"github.com/carlok/pacenotch/internal/claudecli"
 	"github.com/carlok/pacenotch/internal/instance"
+	"github.com/carlok/pacenotch/internal/serve"
 	"github.com/carlok/pacenotch/internal/tui"
 	"github.com/carlok/pacenotch/internal/update"
 	"github.com/carlok/pacenotch/internal/usage"
@@ -94,7 +95,24 @@ func Main(ctx context.Context, args []string, version string, stdout, stderr io.
 		}
 	}
 	setRefresh(settings.RefreshToken)
-	ctrl := &Controller{Load: loader.Load, Now: now, Band: settings.Band, Publish: ui.Publish}
+	latest := &serve.Latest{}
+	ctrl := &Controller{Load: loader.Load, Now: now, Band: settings.Band, Publish: ui.Publish, Record: latest.Set}
+	// the local JSON port answers from the last load, so a request never causes a fetch
+	ports := &PortSwitch{Start: func(port int) (io.Closer, error) {
+		server, err := serve.Start(port, func() ([]byte, bool) { return latest.Report(now(), ctrl.CurrentBand(), version) })
+		if err != nil {
+			return nil, err
+		}
+		return server, nil
+	}}
+	applyPort := func(s Settings) {
+		if err := ports.Apply(s.Serve, s.ServePort); err != nil {
+			fmt.Fprintf(stderr, "pacenotch: %v\n", err)
+		}
+	}
+	ui.PortStatus = ports.Status
+	applyPort(settings)
+	defer ports.Apply(false, 0)
 	var checkUpdates atomic.Bool
 	checkUpdates.Store(settings.CheckUpdates)
 	updater := &Updater{
@@ -119,6 +137,9 @@ func Main(ctx context.Context, args []string, version string, stdout, stderr io.
 		}
 		if after.Band != before.Band {
 			go ctrl.SetBand(after.Band)
+		}
+		if after.Serve != before.Serve || after.ServePort != before.ServePort {
+			applyPort(after)
 		}
 	}
 	ui.OnRefresh = func() { go ctrl.Refresh(ctx, true) }

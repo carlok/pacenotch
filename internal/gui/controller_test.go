@@ -116,3 +116,26 @@ func TestControllerConcurrent(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// Every load is recorded, for the local port, with the time it was made.
+func TestControllerRecords(t *testing.T) {
+	c, clock, _, _ := newController(t, fixture(t, "api-sample"))
+	var got []time.Time
+	c.Record = func(res usage.Result, err error, at time.Time) {
+		if err != nil || len(res.Data) == 0 {
+			t.Errorf("record %v %v", res, err)
+		}
+		got = append(got, at)
+	}
+	c.Refresh(context.Background(), false)
+	clock.Add(60)
+	c.Redraw() // no load, nothing recorded
+	c.Refresh(context.Background(), false)
+	if len(got) != 2 || got[1].Sub(got[0]) != time.Minute {
+		t.Errorf("recorded at %v", got)
+	}
+	c.SetBand(8)
+	if c.CurrentBand() != 8 {
+		t.Errorf("band %v", c.CurrentBand())
+	}
+}

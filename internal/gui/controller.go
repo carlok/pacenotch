@@ -15,6 +15,8 @@ type Controller struct {
 	Now     func() time.Time
 	Band    float64
 	Publish func(View) // called after every refresh or redraw, from the calling goroutine
+	// Record, when set, gets every load result and when it was made (for the local port).
+	Record func(usage.Result, error, time.Time)
 
 	mu   sync.Mutex
 	res  usage.Result
@@ -28,6 +30,9 @@ func (c *Controller) Refresh(ctx context.Context, force bool) View {
 	res, err := c.Load(ctx, force)
 	c.mu.Lock()
 	c.res, c.err, c.have = res, err, true
+	if c.Record != nil {
+		c.Record(res, err, c.Now())
+	}
 	c.mu.Unlock()
 	return c.Redraw()
 }
@@ -42,6 +47,13 @@ func (c *Controller) Redraw() View {
 	c.mu.Unlock()
 	c.Publish(v)
 	return v
+}
+
+// CurrentBand is the "on pace" band in use.
+func (c *Controller) CurrentBand() float64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.Band
 }
 
 // SetBand changes the "on pace" band and redraws.

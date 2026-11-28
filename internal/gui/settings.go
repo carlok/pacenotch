@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+
+	"github.com/carlok/pacenotch/internal/serve"
 )
 
 // Preference keys. The first four predate the Settings window and keep their names.
@@ -20,6 +22,9 @@ const (
 	PrefTTL          = "ttl"
 	PrefNotify       = "notify"
 	PrefCheckUpdates = "checkUpdates"
+	// PrefServe and PrefServePort: the local JSON port.
+	PrefServe     = "serve"
+	PrefServePort = "servePort"
 )
 
 // Appearance values.
@@ -33,6 +38,8 @@ const (
 	MaxBand = 50.0
 	MinTTL  = 60
 	MaxTTL  = 3600
+	MinPort = 1024
+	MaxPort = 65535
 )
 
 // Store is the part of fyne.Preferences the settings use.
@@ -65,11 +72,16 @@ type Settings struct {
 	ShowInDock   bool   // macOS
 	RefreshToken bool
 	CheckUpdates bool // ask GitHub once a day for a newer release
+	Serve        bool // serve the JSON report on 127.0.0.1
+	ServePort    int
 }
 
 // DefaultSettings are used for anything not saved yet.
 func DefaultSettings() Settings {
-	return Settings{Band: 5, TTL: 180, Notify: true, Theme: ThemeDark, RefreshToken: true, CheckUpdates: true}
+	return Settings{
+		Band: 5, TTL: 180, Notify: true, Theme: ThemeDark, RefreshToken: true, CheckUpdates: true,
+		ServePort: serve.DefaultPort, // the port itself is off until asked for
+	}
 }
 
 // Validate checks the ranges.
@@ -81,8 +93,21 @@ func (s Settings) Validate() error {
 		return fmt.Errorf("the refresh interval must be between %d and %d seconds", MinTTL, MaxTTL)
 	case s.Theme != ThemeDark && s.Theme != ThemeSystem:
 		return fmt.Errorf("the appearance must be %s or %s", ThemeDark, ThemeSystem)
+	case !validPort(s.ServePort):
+		return fmt.Errorf("the port must be between %d and %d", MinPort, MaxPort)
 	}
 	return nil
+}
+
+func validPort(n int) bool { return n >= MinPort && n <= MaxPort }
+
+// ParsePort reads a port typed in Settings.
+func ParsePort(s string) (int, error) {
+	n, err := strconv.Atoi(s)
+	if err != nil || !validPort(n) {
+		return 0, fmt.Errorf("the port must be between %d and %d", MinPort, MaxPort)
+	}
+	return n, nil
 }
 
 // LoadSettings reads the saved settings; a saved value out of range falls back to its default.
@@ -97,6 +122,11 @@ func LoadSettings(st Store) Settings {
 		ShowInDock:   st.BoolWithFallback(PrefShowInDock, d.ShowInDock),
 		RefreshToken: st.BoolWithFallback(PrefRefreshToken, d.RefreshToken),
 		CheckUpdates: st.BoolWithFallback(PrefCheckUpdates, d.CheckUpdates),
+		Serve:        st.BoolWithFallback(PrefServe, d.Serve),
+		ServePort:    st.IntWithFallback(PrefServePort, d.ServePort),
+	}
+	if !validPort(s.ServePort) {
+		s.ServePort = d.ServePort
 	}
 	if !(s.Band > 0 && s.Band <= MaxBand) {
 		s.Band = d.Band
@@ -120,6 +150,8 @@ func SaveSettings(st Store, s Settings) {
 	st.SetBool(PrefShowInDock, s.ShowInDock)
 	st.SetBool(PrefRefreshToken, s.RefreshToken)
 	st.SetBool(PrefCheckUpdates, s.CheckUpdates)
+	st.SetBool(PrefServe, s.Serve)
+	st.SetInt(PrefServePort, s.ServePort)
 }
 
 // Overrides are command-line flags: they apply to this session and are never saved.
@@ -182,6 +214,7 @@ func (m *SettingsModel) Update(change func(*Settings)) (before, after Settings, 
 	}
 	saved.Notify, saved.Theme, saved.ShowInDock = next.Notify, next.Theme, next.ShowInDock
 	saved.RefreshToken, saved.CheckUpdates = next.RefreshToken, next.CheckUpdates
+	saved.Serve, saved.ServePort = next.Serve, next.ServePort
 	m.saved, m.overrides = saved, o
 	SaveSettings(m.store, saved)
 	return before, m.Effective(), nil

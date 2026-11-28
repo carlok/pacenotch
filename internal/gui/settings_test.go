@@ -42,7 +42,7 @@ func TestLoadAndSaveSettings(t *testing.T) {
 	if got := LoadSettings(mapStore{}); got != DefaultSettings() {
 		t.Errorf("empty store: %+v", got)
 	}
-	want := Settings{Band: 2.5, TTL: 600, Notify: false, Compact: true, Theme: ThemeSystem, ShowInDock: true, RefreshToken: false, CheckUpdates: true}
+	want := Settings{Band: 2.5, TTL: 600, Notify: false, Compact: true, Theme: ThemeSystem, ShowInDock: true, RefreshToken: false, CheckUpdates: true, Serve: true, ServePort: 5000}
 	st := mapStore{}
 	SaveSettings(st, want)
 	if got := LoadSettings(st); got != want {
@@ -51,6 +51,9 @@ func TestLoadAndSaveSettings(t *testing.T) {
 	bad := mapStore{PrefBand: -1.0, PrefTTL: 5, PrefTheme: "pink"}
 	if got := LoadSettings(bad); got != DefaultSettings() {
 		t.Errorf("out-of-range values must fall back: %+v", got)
+	}
+	if got := LoadSettings(mapStore{PrefServePort: 80}); got.ServePort != 47615 || got.Serve {
+		t.Errorf("a privileged port falls back, and the port stays off: %+v", got)
 	}
 	if got := LoadSettings(mapStore{PrefBand: 51.0, PrefTTL: 3601}); got.Band != 5 || got.TTL != 180 {
 		t.Errorf("above the maximum: %+v", got)
@@ -68,6 +71,8 @@ func TestValidateSettings(t *testing.T) {
 		func(s *Settings) { s.TTL = 59 },
 		func(s *Settings) { s.TTL = 3601 },
 		func(s *Settings) { s.Theme = "" },
+		func(s *Settings) { s.ServePort = 1023 },
+		func(s *Settings) { s.ServePort = 65536 },
 	} {
 		s := ok
 		change(&s)
@@ -111,6 +116,22 @@ func TestSettingsModel(t *testing.T) {
 	before, after, err = m.Update(func(s *Settings) { s.TTL = 1 })
 	if err == nil || before != after || st[PrefTTL] != 300 {
 		t.Fatalf("invalid: %v %+v", err, after)
+	}
+}
+
+func TestParsePortAndSaving(t *testing.T) {
+	if n, err := ParsePort("47615"); err != nil || n != 47615 {
+		t.Errorf("%d %v", n, err)
+	}
+	for _, bad := range []string{"", "x", "80", "70000", "-5000"} {
+		if _, err := ParsePort(bad); err == nil {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+	st := mapStore{}
+	m := NewSettingsModel(st, Overrides{})
+	if _, after, err := m.Update(func(s *Settings) { s.Serve, s.ServePort = true, 5000 }); err != nil || !after.Serve || st[PrefServe] != true || st[PrefServePort] != 5000 {
+		t.Errorf("save: %+v %v %v", after, err, st)
 	}
 }
 

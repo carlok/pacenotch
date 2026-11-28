@@ -84,4 +84,7 @@ func TestHelpExplainsTheNotch(t *testing.T) {
 	if !strings.Contains(Help, "--json") {
 		t.Error("help must mention --json")
 	}
+	if !strings.Contains(Help, "pacenotch serve") || !strings.Contains(Help, "http://127.0.0.1:47615/usage") {
+		t.Error("help must explain the local port")
+	}
 }

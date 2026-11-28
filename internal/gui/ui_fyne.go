@@ -46,6 +46,8 @@ type UI struct {
 	// OnSettings is called after the settings changed, with the effective values before and
 	// after, so the app can apply the band, the TTL, token refresh and so on.
 	OnSettings func(before, after Settings)
+	// PortStatus describes the local JSON port for Settings; nil shows the plain hint.
+	PortStatus func() string
 
 	view        View
 	notifier    AheadNotifier

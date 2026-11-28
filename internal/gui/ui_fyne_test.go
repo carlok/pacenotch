@@ -244,6 +244,46 @@ func TestWindowWithoutSession(t *testing.T) {
 	}
 }
 
+func TestLocalPortSetting(t *testing.T) {
+	a := test.NewTempApp(t)
+	u := NewUI(a, "test")
+	var applied []Settings
+	u.OnSettings = func(_, after Settings) { applied = append(applied, after) }
+	u.Start()
+	u.ShowSettings()
+	check := func() *widget.Check { return formWidget(u.settingsWin.Content(), LabelServe).(*widget.Check) }
+	entry := func() *widget.Entry { return formWidget(u.settingsWin.Content(), LabelPort).(*widget.Entry) }
+	if check().Checked || entry().Text != "47615" || !strings.Contains(strings.Join(texts(u.settingsWin.Content()), "\n"), "no key") {
+		t.Fatal("the port is off by default and the hint says it has no key")
+	}
+
+	entry().SetText("5000") // typed, no Enter yet: nothing applies
+	if len(applied) != 0 {
+		t.Fatalf("typing must not apply: %+v", applied)
+	}
+	u.PortStatus = func() string { return "serving here" }
+	test.Tap(check())
+	if len(applied) != 1 || !applied[0].Serve || applied[0].ServePort != 5000 {
+		t.Fatalf("turning it on takes the typed port: %+v", applied)
+	}
+	if !strings.Contains(strings.Join(texts(u.settingsWin.Content()), "\n"), "serving here") {
+		t.Error("Settings must show the port status")
+	}
+	entry().OnSubmitted("80") // refused
+	entry().OnSubmitted("5001")
+	if len(applied) != 2 || applied[1].ServePort != 5001 || entry().Text != "5001" {
+		t.Fatalf("submit: %+v %q", applied, entry().Text)
+	}
+	if entry().Validator("80") == nil || entry().Validator("5002") != nil {
+		t.Error("the entry validates the range")
+	}
+	entry().SetText("nonsense")
+	test.Tap(check())
+	if len(applied) != 3 || applied[2].Serve || applied[2].ServePort != 5001 {
+		t.Fatalf("turning it off keeps the last good port: %+v", applied)
+	}
+}
+
 func TestCompactWindow(t *testing.T) {
 	a := test.NewTempApp(t)
 	u := NewUI(a, "test")

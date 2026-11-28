@@ -142,6 +142,8 @@ The notch ┃ marks an even pace: fill past it means ahead of pace, fill short o
                             accepts the API format or the status line rate_limits format
   pacenotch --raw           print the raw JSON and exit
   pacenotch --json          print every metric as JSON (pace, budget, freshness, raw) and exit
+  pacenotch serve           serve that JSON at http://127.0.0.1:47615/usage (--port N);
+                            this computer only, no key
   pacenotch gui             tray icon and window (GUI builds; pacenotch-gui.exe on Windows)
   options: --ttl SECS (cache, default 60) --width N --color auto|always|never --no-color
            --ascii (#, - and | instead of block characters) --version

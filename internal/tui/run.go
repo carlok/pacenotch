@@ -82,6 +82,9 @@ func Main(d Deps) int {
 		fmt.Fprintf(d.Stderr, "%s: %v\n", Program, err)
 		return 1
 	}
+	if len(d.Args) > 0 && d.Args[0] == ServeCommand {
+		return serveMain(d, d.Args[1:])
+	}
 	opts, err := ParseArgs(d.Args, 60)
 	if err != nil {
 		return fail(err)

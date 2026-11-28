@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -93,5 +94,61 @@ func TestCLINeverPrintsToken(t *testing.T) {
 	}
 	if !sawStale {
 		t.Error("the stale banner path was not exercised")
+	}
+}
+
+// The local port serves nothing that could carry the token, whatever the endpoint says.
+func TestServeNeverServesToken(t *testing.T) {
+	var status atomic.Int32
+	status.Store(200)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if status.Load() == 200 {
+			io.WriteString(w, `{"seven_day":{"utilization":72,"resets_at":"2026-09-14T00:59:59Z"}}`)
+			return
+		}
+		w.WriteHeader(int(status.Load()))
+		fmt.Fprintf(w, `{"echo":%q}`, r.Header.Get("Authorization"))
+	}))
+	defer srv.Close()
+
+	var all strings.Builder
+	for _, first := range []int{200, 401, 429, 500} {
+		h := newHarness(t)
+		status.Store(int32(first))
+		h.env[usage.TokenEnv] = canary
+		dir := t.TempDir()
+		h.deps.NewLoader = func(from string, stdin io.Reader, ttl time.Duration, clock func() time.Time) (*usage.Loader, error) {
+			creds := usage.DefaultCredentials(clock)
+			creds.Getenv = h.deps.Getenv
+			return &usage.Loader{
+				From: from, Stdin: stdin, ReadFile: os.ReadFile, TTL: ttl, Now: clock,
+				Cache:  &usage.Cache{Path: filepath.Join(dir, "usage.json"), Now: clock},
+				Source: &usage.Fetcher{URL: srv.URL, Client: srv.Client(), Creds: creds, Timeout: time.Second},
+			}, nil
+		}
+		r := startServe(t, h, "--ttl", "0")
+		collect := func() {
+			code, body := r.get(t)
+			fmt.Fprintf(&all, "%d %s\n", code, body)
+			resp, err := http.Head(r.url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			fmt.Fprintf(&all, "%v\n", resp.Header)
+		}
+		collect()
+		status.Store(500) // a failure after a success leaves a stale answer
+		r.step()
+		r.step()
+		collect()
+		r.stop(t)
+		all.WriteString(h.stderr.String() + h.stdout.String())
+	}
+	if strings.Contains(all.String(), "CANARY") {
+		t.Fatalf("token leaked:\n%s", all.String())
+	}
+	if !strings.Contains(all.String(), `"stale": true`) || !strings.Contains(all.String(), `"ok": false`) {
+		t.Error("the stale and failure answers were not exercised")
 	}
 }
