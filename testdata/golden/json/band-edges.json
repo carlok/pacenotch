@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "ok": true,
+  "version": "test",
+  "generated_at": "2026-09-11T11:30:00Z",
+  "data": {
+    "source": "file",
+    "age_seconds": null,
+    "stale": false,
+    "error": null,
+    "auth_error": false,
+    "warning": null
+  },
+  "band_points": 5,
+  "weekly_ahead": false,
+  "windows": {
+    "five_hour": {
+      "label": "5h session",
+      "short": "5h",
+      "window_seconds": 18000,
+      "status": "on",
+      "status_text": "on pace",
+      "used_percent": 55,
+      "left_percent": 45,
+      "pace_percent": 50,
+      "delta_points": 5,
+      "resets_at": "2026-09-11T14:00:00Z",
+      "resets_in_seconds": 9000,
+      "budget_percent": 18,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": 110,
+      "limit_in_seconds": 7363,
+      "limit_before_reset": true
+    },
+    "five_hour_x": {
+      "label": "5h x",
+      "short": "five_",
+      "window_seconds": 18000,
+      "status": "on",
+      "status_text": "on pace",
+      "used_percent": 45,
+      "left_percent": 55,
+      "pace_percent": 50,
+      "delta_points": -5,
+      "resets_at": "2026-09-11T14:00:00Z",
+      "resets_in_seconds": 9000,
+      "budget_percent": 22,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": 90,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    },
+    "five_hour_y": {
+      "label": "5h y",
+      "short": "five_",
+      "window_seconds": 18000,
+      "status": "under",
+      "status_text": "room to spare",
+      "used_percent": 44.9,
+      "left_percent": 55.1,
+      "pace_percent": 50,
+      "delta_points": -5,
+      "resets_at": "2026-09-11T14:00:00Z",
+      "resets_in_seconds": 9000,
+      "budget_percent": 22,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": 90,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    },
+    "five_hour_z": {
+      "label": "5h z",
+      "short": "five_",
+      "window_seconds": 18000,
+      "status": "ahead",
+      "status_text": "slow down",
+      "used_percent": 55.1,
+      "left_percent": 44.9,
+      "pace_percent": 50,
+      "delta_points": 5,
+      "resets_at": "2026-09-11T14:00:00Z",
+      "resets_in_seconds": 9000,
+      "budget_percent": 18,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": 110,
+      "limit_in_seconds": 7333,
+      "limit_before_reset": true
+    }
+  },
+  "extra_usage": {
+    "enabled": false,
+    "utilization_percent": null
+  },
+  "raw": {
+    "five_hour": {
+      "utilization": 55,
+      "resets_at": "2026-09-11T14:00:00Z"
+    },
+    "five_hour_x": {
+      "utilization": 45,
+      "resets_at": "2026-09-11T14:00:00Z"
+    },
+    "five_hour_y": {
+      "utilization": 44.9,
+      "resets_at": "2026-09-11T14:00:00Z"
+    },
+    "five_hour_z": {
+      "utilization": 55.1,
+      "resets_at": "2026-09-11T14:00:00Z"
+    }
+  }
+}

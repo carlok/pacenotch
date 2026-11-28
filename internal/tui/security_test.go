@@ -68,13 +68,14 @@ func TestCLINeverPrintsToken(t *testing.T) {
 	for _, s := range []int{200, 401, 429, 500, 403} {
 		status = s
 		os.Remove(filepath.Join(dir, "usage.json"))
-		for step, args := range [][]string{{"--width", "90", "--color", "always"}, {"--raw"}, {"-c"}, {"-w", "1"}} {
+		for step, args := range [][]string{{"--width", "90", "--color", "always"}, {"--raw"}, {"-c"}, {"-w", "1"}, {"--json"}} {
 			outputs = append(outputs, runCLI(testNow+int64(step)*3600, args...))
 		}
 		status = 200
 		runCLI(testNow) // seed the cache, then let it go stale
 		status = s
 		outputs = append(outputs, runCLI(testNow+7200, "--width", "120"), runCLI(testNow+7200, "-w", "--width", "50"))
+		outputs = append(outputs, runCLI(testNow+7200, "--json"), runCLI(testNow+7200, "--raw"))
 	}
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {

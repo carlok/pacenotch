@@ -29,6 +29,7 @@ func TestParseArgs(t *testing.T) {
 		{[]string{"--from", "-"}, with(func(o *Options) { o.From = "-" })},
 		{[]string{"--from=a.json"}, with(func(o *Options) { o.From = "a.json" })},
 		{[]string{"--raw"}, with(func(o *Options) { o.Raw = true })},
+		{[]string{"--json"}, with(func(o *Options) { o.JSON = true })},
 		{[]string{"--color", "always"}, with(func(o *Options) { o.Color = "always" })},
 		{[]string{"--color=never"}, with(func(o *Options) { o.Color = "never" })},
 		{[]string{"--color"}, def},
@@ -55,6 +56,9 @@ func TestParseArgsErrors(t *testing.T) {
 		{[]string{"--nope"}, "unknown option: --nope (try --help)"},
 		{[]string{"x"}, "unknown option: x (try --help)"},
 		{[]string{"--raw=1"}, "unknown option: --raw=1 (try --help)"},
+		{[]string{"--json=1"}, "unknown option: --json=1 (try --help)"},
+		{[]string{"--json", "--raw"}, "--json and --raw cannot be combined"},
+		{[]string{"-w", "--json"}, "--json cannot be combined with --watch"},
 		{[]string{"-b"}, "--band needs a number"},
 		{[]string{"-b", "-1"}, "--band needs a number"},
 		{[]string{"-b", "1."}, "--band needs a number"},
@@ -76,5 +80,8 @@ func TestParseArgsErrors(t *testing.T) {
 func TestHelpExplainsTheNotch(t *testing.T) {
 	if !strings.Contains(Help, "The notch ┃ marks an even pace") || !strings.Contains(Help, "not affiliated with Anthropic") {
 		t.Error("help must explain the notch and the unofficial status")
+	}
+	if !strings.Contains(Help, "--json") {
+		t.Error("help must mention --json")
 	}
 }

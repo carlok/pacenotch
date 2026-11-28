@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "ok": true,
+  "version": "test",
+  "generated_at": "2026-09-11T11:30:00Z",
+  "data": {
+    "source": "file",
+    "age_seconds": null,
+    "stale": false,
+    "error": null,
+    "auth_error": false,
+    "warning": null
+  },
+  "band_points": 5,
+  "weekly_ahead": true,
+  "windows": {
+    "five_hour": {
+      "label": "5h session",
+      "short": "5h",
+      "window_seconds": 18000,
+      "status": "ahead",
+      "status_text": "slow down",
+      "used_percent": 100,
+      "left_percent": 0,
+      "pace_percent": 50,
+      "delta_points": 50,
+      "resets_at": "2026-09-11T14:00:00Z",
+      "resets_in_seconds": 9000,
+      "budget_percent": 0,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": 200,
+      "limit_in_seconds": 0,
+      "limit_before_reset": true
+    },
+    "five_hour_bar": {
+      "label": "5h bar",
+      "short": "five_",
+      "window_seconds": 18000,
+      "status": "under",
+      "status_text": "room to spare",
+      "used_percent": 20,
+      "left_percent": 80,
+      "pace_percent": 50,
+      "delta_points": -30,
+      "resets_at": "2026-09-11T14:00:00Z",
+      "resets_in_seconds": 9000,
+      "budget_percent": 32,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": 40,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    },
+    "seven_day": {
+      "label": "7d all models",
+      "short": "7d",
+      "window_seconds": 604800,
+      "status": "ahead",
+      "status_text": "slow down",
+      "used_percent": 71,
+      "left_percent": 29,
+      "pace_percent": 63.39,
+      "delta_points": 8,
+      "resets_at": "2026-09-14T00:59:59Z",
+      "resets_in_seconds": 221399,
+      "budget_percent": 11.3,
+      "flat_budget_percent": 14.3,
+      "budget_per": "day",
+      "projected_percent_at_reset": 112,
+      "limit_in_seconds": 156600,
+      "limit_before_reset": true
+    },
+    "seven_day_foo": {
+      "label": "7d foo",
+      "short": "seven",
+      "window_seconds": 604800,
+      "status": "under",
+      "status_text": "room to spare",
+      "used_percent": 3,
+      "left_percent": 97,
+      "pace_percent": 63.39,
+      "delta_points": -60,
+      "resets_at": "2026-09-14T00:59:59Z",
+      "resets_in_seconds": 221399,
+      "budget_percent": 37.9,
+      "flat_budget_percent": 14.3,
+      "budget_per": "day",
+      "projected_percent_at_reset": 5,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    },
+    "seven_day_opus": {
+      "label": "7d Opus",
+      "short": "7d O",
+      "window_seconds": 604800,
+      "status": "ahead",
+      "status_text": "slow down",
+      "used_percent": 100,
+      "left_percent": 0,
+      "pace_percent": 63.39,
+      "delta_points": 47,
+      "resets_at": "2026-09-14T00:59:59Z",
+      "resets_in_seconds": 221399,
+      "budget_percent": 0,
+      "flat_budget_percent": 14.3,
+      "budget_per": "day",
+      "projected_percent_at_reset": 174,
+      "limit_in_seconds": 0,
+      "limit_before_reset": true
+    }
+  },
+  "extra_usage": {
+    "enabled": true,
+    "utilization_percent": 37.6
+  },
+  "raw": {
+    "seven_day_foo": {
+      "utilization": 3,
+      "resets_at": "2026-09-14T00:59:59Z"
+    },
+    "seven_day": {
+      "utilization": 71,
+      "resets_at": "2026-09-14T00:59:59Z"
+    },
+    "five_hour_bar": {
+      "utilization": 20,
+      "resets_at": "2026-09-11T14:00:00Z"
+    },
+    "seven_day_opus": {
+      "utilization": 110,
+      "resets_at": "2026-09-14T00:59:59Z"
+    },
+    "five_hour": {
+      "utilization": 100,
+      "resets_at": "2026-09-11T14:00:00Z"
+    },
+    "extra_usage": {
+      "is_enabled": true,
+      "monthly_limit": 5000,
+      "used_credits": 1880,
+      "utilization": 37.6
+    }
+  }
+}

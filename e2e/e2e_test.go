@@ -210,6 +210,8 @@ func TestExitCodes(t *testing.T) {
 		{"help", []string{"-h"}, nil, 0, "The notch ┃ marks an even pace", ""},
 		{"gui in the CLI-only build", []string{"gui"}, nil, 1, "", "pacenotch: this is the CLI-only build; `pacenotch gui` needs the GUI build\n"},
 		{"raw", []string{"--raw", "--from", "-"}, []byte(`{"a":1}`), 0, "{\n  \"a\": 1\n}\n", ""},
+		{"json", []string{"--json", "--from", "-"}, fx["api-sample"], 2, `"left_percent": 28`, ""},
+		{"json failure", []string{"--json", "--from", "-"}, []byte("{"), 1, `"ok": false`, "pacenotch: response is not valid JSON\n"},
 		{"ascii", []string{"--ascii", "--from", "-", "--width", "60", "--color", "never"}, fx["api-sample"], 2, "#####|", ""},
 	}
 	for _, tt := range tests {

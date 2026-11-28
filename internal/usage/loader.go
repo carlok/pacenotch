@@ -19,6 +19,8 @@ type Result struct {
 	Err   string // why the data is stale
 	Warn  string // e.g. an expired token
 	Auth  bool   // the failure behind Err is an authentication problem
+	// Cached is true when Data comes from the cache: still within the TTL, or stale.
+	Cached bool
 }
 
 // LoadError is returned when there is nothing to show. Auth marks credential problems
@@ -88,7 +90,7 @@ func (l *Loader) Load(ctx context.Context, force bool) (Result, error) {
 		age = now.Unix()
 	}
 	if have && age < int64(l.TTL/time.Second) && !force {
-		return Result{Data: data, Age: age}, nil
+		return Result{Data: data, Age: age, Cached: true}, nil
 	}
 
 	var body []byte
@@ -116,7 +118,7 @@ func (l *Loader) Load(ctx context.Context, force bool) (Result, error) {
 	if !have {
 		return Result{Warn: warn, Auth: auth}, &LoadError{Msg: msg, Auth: auth}
 	}
-	return Result{Data: data, Age: age, Stale: true, Err: msg, Warn: warn, Auth: auth}, nil
+	return Result{Data: data, Age: age, Stale: true, Cached: true, Err: msg, Warn: warn, Auth: auth}, nil
 }
 
 // SetTTL changes how long cached data is used before fetching again; safe while loading.
