@@ -185,7 +185,8 @@ line script without another API call.
   and save right away: the on-pace band, how often data is refreshed, notifications,
   compact window, appearance (Dark or System), *Show in Dock and Cmd-Tab* (macOS),
   *Refresh expired token through Claude Code*, *Start pacenotch when I log in* and
-  *Check for a newer release once a day* (on by default for new installs).
+  *Check for a newer release once a day* (on by default for new installs), and the
+  [local JSON port](#the-local-port) (off by default).
 - **Update notice:** with the update check on, pacenotch asks GitHub's latest-release API at
   most once a day. When a newer release exists, "Update available" appears in the tray menu
   and the About window; the main action opens the GUI download for your platform when GitHub
@@ -269,6 +270,35 @@ the endpoint again.
 `--raw` prints just the endpoint's response. If that is a stale cached copy, it says so on
 stderr.
 
+### The local port
+
+The same JSON is available over HTTP on this computer, at
+`http://127.0.0.1:47615/usage`. It is **off** unless you turn it on:
+
+- in the app: **Settings → Local JSON** (and the port number, if 47615 is taken);
+- without the app: `pacenotch serve` (`--port N`, plus `-b`, `--ttl`, default 180,
+  `--from` and `--refresh-token`). It runs until Ctrl-C. `--port 0` picks a free port and
+  prints it.
+
+```bash
+curl -s http://127.0.0.1:47615/usage | jq '.windows.seven_day.left_percent'
+```
+
+It answers `200` with the report, or `503` with `ok: false` when there is nothing to show
+(yet). **A request never causes a fetch:** the answer comes from the last data pacenotch
+loaded, with pace, age and reset times worked out at the moment you ask. So it is the better
+choice for frequent polling: asking it often costs the usage endpoint nothing.
+
+**Who can read it.** There is no key.
+
+- Any user or program on this computer can read your usage while the port is on, including
+  `raw` with the extra-usage money fields. On a shared computer, leave it off.
+- It listens on `127.0.0.1` only, so other computers can't connect. Use that address, not
+  your machine's name.
+- Web pages can't read it: a request must name `127.0.0.1` or `localhost` and the port in
+  its `Host` header, must not carry an `Origin` header, and no CORS header is sent.
+- Only `GET` and `HEAD` on `/usage`. The token is never served.
+
 ## Platform notes
 
 **macOS.** The builds are signed ad hoc, not notarized, so Gatekeeper blocks them after a
@@ -318,6 +348,8 @@ up as boxes or question marks in an old console, use `pacenotch --ascii`.
   (`~/Library/Caches` on macOS, `~/.cache` on Linux, `%LocalAppData%` on Windows). When a
   fetch fails, the cached data is shown marked **STALE** with its age and the reason.
   After HTTP 429, watch mode and the GUI back off from 5 up to 30 minutes.
+- **Local port.** Off by default. When on, it listens on `127.0.0.1` only, has no key and
+  never serves the token; see [The local port](#the-local-port) for who can read it.
 - **Math.** For a window of length W with `left` seconds to the reset:
   `pace = (W − left) / W`, `delta = used − pace`, `budget = (100 − used) / (left in hours or days)`,
   and `projection = used / pace`, computed once 5% of the window has passed.

@@ -4,13 +4,16 @@
 package e2e
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -315,5 +318,70 @@ func TestWatchInterrupt(t *testing.T) {
 	}
 	if strings.Count(s, "\033[H\033[2J") < 2 {
 		t.Error("watch must redraw on its interval without new data")
+	}
+}
+
+// TestServe runs the local port of the real binary: the report, the refusals, and Ctrl-C.
+func TestServe(t *testing.T) {
+	cmd := exec.Command(bin, "serve", "--port", "0", "--from", "testdata/fixtures/api-sample.json")
+	cmd.Dir = ".."
+	cmd.Env = env(nil)
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Process.Kill()
+	lines := bufio.NewReader(stderr)
+	first, err := lines.ReadString('\n')
+	m := regexp.MustCompile(`serving (http://127\.0\.0\.1:\d+/usage) `).FindStringSubmatch(first)
+	if err != nil || m == nil {
+		t.Fatalf("no URL: %q %v", first, err)
+	}
+
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil}}
+	get := func(host, origin string) (int, string) {
+		req, err := http.NewRequest("GET", m[1], nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if host != "" {
+			req.Host = host
+		}
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	code, body := get("", "")
+	for deadline := time.Now().Add(5 * time.Second); code == 503 && time.Now().Before(deadline); code, body = get("", "") {
+		time.Sleep(20 * time.Millisecond) // the first load may still be on its way
+	}
+	if code != 200 || !strings.Contains(body, `"left_percent": 28`) || !strings.Contains(body, `"source": "file"`) {
+		t.Errorf("%d %s", code, body)
+	}
+	if code, body := get("evil.example", ""); code != 403 || strings.Contains(body, "windows") {
+		t.Errorf("forged host: %d %q", code, body)
+	}
+	if code, body := get("", "https://evil.example"); code != 403 || strings.Contains(body, "windows") {
+		t.Errorf("web page: %d %q", code, body)
+	}
+
+	if runtime.GOOS == "windows" {
+		return // os.Interrupt cannot be sent to a process on Windows
+	}
+	client.CloseIdleConnections()
+	cmd.Process.Signal(os.Interrupt)
+	io.Copy(io.Discard, lines)
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("Ctrl-C must exit 0: %v", err)
 	}
 }
