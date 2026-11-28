@@ -18,6 +18,7 @@ type Options struct {
 	Width    int // -1 = detect
 	From     string
 	Raw      bool
+	JSON     bool
 	Color    string // auto, always, never
 	ASCII    bool
 	Help     bool
@@ -91,13 +92,15 @@ func ParseArgs(args []string, defaultTTL int) (Options, error) {
 			if o.Color != "auto" && o.Color != "always" && o.Color != "never" {
 				return o, fmt.Errorf("--color must be auto, always or never, not %q", o.Color)
 			}
-		case "--raw", "--no-color", "--ascii", "-h", "--help", "--version", "--refresh-token":
+		case "--raw", "--json", "--no-color", "--ascii", "-h", "--help", "--version", "--refresh-token":
 			if hasInline {
 				return o, fmt.Errorf("unknown option: %s (try --help)", arg)
 			}
 			switch name {
 			case "--raw":
 				o.Raw = true
+			case "--json":
+				o.JSON = true
 			case "--refresh-token":
 				o.RefreshToken = true
 			case "--no-color":
@@ -117,6 +120,12 @@ func ParseArgs(args []string, defaultTTL int) (Options, error) {
 			return o, err
 		}
 	}
+	switch {
+	case o.JSON && o.Raw:
+		return o, errors.New("--json and --raw cannot be combined")
+	case o.JSON && o.Watch:
+		return o, errors.New("--json cannot be combined with --watch")
+	}
 	return o, nil
 }
 
@@ -132,6 +141,7 @@ The notch ┃ marks an even pace: fill past it means ahead of pace, fill short o
   pacenotch --from FILE     read JSON from FILE ('-' = stdin) instead of the API;
                             accepts the API format or the status line rate_limits format
   pacenotch --raw           print the raw JSON and exit
+  pacenotch --json          print every metric as JSON (pace, budget, freshness, raw) and exit
   pacenotch gui             tray icon and window (GUI builds; pacenotch-gui.exe on Windows)
   options: --ttl SECS (cache, default 60) --width N --color auto|always|never --no-color
            --ascii (#, - and | instead of block characters) --version

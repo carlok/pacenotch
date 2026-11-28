@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "ok": true,
+  "version": "test",
+  "generated_at": "2026-09-11T11:30:00Z",
+  "data": {
+    "source": "file",
+    "age_seconds": null,
+    "stale": false,
+    "error": null,
+    "auth_error": false,
+    "warning": null
+  },
+  "band_points": 5,
+  "weekly_ahead": false,
+  "windows": {
+    "five_hour": {
+      "label": "5h session",
+      "short": "5h",
+      "window_seconds": 18000,
+      "status": "under",
+      "status_text": "room to spare",
+      "used_percent": 10,
+      "left_percent": 90,
+      "pace_percent": 53.33,
+      "delta_points": -43,
+      "resets_at": "2026-09-11T13:50:00Z",
+      "resets_in_seconds": 8400,
+      "budget_percent": 38.6,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": 19,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    },
+    "seven_day": {
+      "label": "7d all models",
+      "short": "7d",
+      "window_seconds": 604800,
+      "status": "on",
+      "status_text": "on pace",
+      "used_percent": 47,
+      "left_percent": 53,
+      "pace_percent": 49.11,
+      "delta_points": -2,
+      "resets_at": "2026-09-15T01:00:00Z",
+      "resets_in_seconds": 307800,
+      "budget_percent": 14.9,
+      "flat_budget_percent": 14.3,
+      "budget_per": "day",
+      "projected_percent_at_reset": 96,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    }
+  },
+  "extra_usage": {
+    "enabled": false,
+    "utilization_percent": null
+  },
+  "raw": {
+    "five_hour": {
+      "utilization": 10.0,
+      "resets_at": "2026-09-11T13:50:00.566983+00:00",
+      "limit_dollars": null,
+      "used_dollars": null,
+      "remaining_dollars": null,
+      "locked_reason": null
+    },
+    "seven_day": {
+      "utilization": 47.0,
+      "resets_at": "2026-09-15T01:00:00.567015+00:00",
+      "limit_dollars": null,
+      "used_dollars": null,
+      "remaining_dollars": null,
+      "locked_reason": null
+    },
+    "seven_day_oauth_apps": null,
+    "seven_day_opus": null,
+    "seven_day_sonnet": null,
+    "seven_day_cowork": null,
+    "tangelo": null,
+    "nimbus_quill": {
+      "utilization": 0.0,
+      "resets_at": null,
+      "limit_dollars": null,
+      "used_dollars": null,
+      "remaining_dollars": null,
+      "locked_reason": null
+    },
+    "extra_usage": {
+      "is_enabled": false,
+      "monthly_limit": 1000,
+      "used_credits": 0.0,
+      "utilization": 0.0,
+      "currency": "USD",
+      "decimal_places": 2,
+      "disabled_reason": "disabled",
+      "daily": null,
+      "weekly": null
+    },
+    "limits": [
+      {
+        "kind": "session",
+        "group": "session",
+        "percent": 10,
+        "severity": "normal",
+        "resets_at": "2026-09-11T13:50:00.566983+00:00",
+        "scope": null,
+        "is_active": false
+      },
+      {
+        "kind": "weekly_all",
+        "group": "weekly",
+        "percent": 47,
+        "severity": "normal",
+        "resets_at": "2026-09-15T01:00:00.567015+00:00",
+        "scope": null,
+        "is_active": true
+      }
+    ],
+    "spend": {
+      "used": {
+        "amount_minor": 0,
+        "currency": "USD",
+        "exponent": 2
+      },
+      "percent": 0,
+      "enabled": false
+    },
+    "member_dashboard_available": false,
+    "seven_day_breakdown": null
+  }
+}

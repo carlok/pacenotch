@@ -155,6 +155,7 @@ pacenotch gui             tray icon and window (GUI builds)
 | `--width N` | columns, instead of the terminal width |
 | `--from FILE` | read JSON from a file (`-` for stdin) instead of the API |
 | `--raw` | print the raw JSON and exit |
+| `--json` | print every metric as JSON and exit (see [For scripts and agents](#for-scripts-and-agents)) |
 | `--color auto\|always\|never`, `--no-color` | colors; `auto` honours `NO_COLOR` |
 | `--ascii` | `#`, `-` and `\|` instead of block characters |
 | `--refresh-token` | when the token has expired, let Claude Code refresh it (also `PACENOTCH_REFRESH=1`; see [How it works](#how-it-works)) |
@@ -199,6 +200,74 @@ line script without another API call.
 - **macOS, Show in Dock and Cmd-Tab** (Settings): on a MacBook the camera notch can hide
   menu bar icons. With this setting pacenotch behaves like a regular app: Dock icon,
   Cmd-Tab, the app menu with Quit, and a click on the Dock icon reopens the window.
+
+## For scripts and agents
+
+`pacenotch --json` prints everything pacenotch knows as one JSON object:
+
+```json
+{
+  "schema": 1,
+  "ok": true,
+  "version": "v0.3.0",
+  "generated_at": "2026-09-11T11:30:00Z",
+  "data": {"source": "api", "age_seconds": 0, "stale": false, "error": null, "auth_error": false, "warning": null},
+  "band_points": 5,
+  "weekly_ahead": true,
+  "windows": {
+    "seven_day": {
+      "label": "7d all models", "short": "7d", "window_seconds": 604800,
+      "status": "ahead", "status_text": "slow down",
+      "used_percent": 72, "left_percent": 28,
+      "pace_percent": 63.39, "delta_points": 9,
+      "resets_at": "2026-09-14T00:59:59Z", "resets_in_seconds": 221399,
+      "budget_percent": 10.9, "flat_budget_percent": 14.3, "budget_per": "day",
+      "projected_percent_at_reset": 114, "limit_in_seconds": 149100, "limit_before_reset": true
+    }
+  },
+  "extra_usage": {"enabled": false, "utilization_percent": null},
+  "raw": {"...": "the response as received"}
+}
+```
+
+- `windows` is keyed by window name (`five_hour`, `seven_day`, `seven_day_opus`, ...). A
+  window the data doesn't have is absent: on Ultra, `.windows.five_hour` is `null`.
+- Unknown values are `null`. An idle window (`status` `idle`) has no pace, reset, budget
+  or projection. A window is idle when it hasn't started, or when it has reset since the
+  data was fetched; in that second case it shows 0 used.
+- `status` is `ahead`, `on`, `under` or `idle`. `pace_percent` is where the notch is.
+- `data.source` is `api`, `cache` or `file`. When a fetch fails, `data.stale` is `true`
+  and the numbers come from the last good response, so check it before acting on them.
+- `raw` keeps the fields pacenotch doesn't interpret, including the extra-usage money
+  fields. With `--from` it is whatever you passed in. The token is never in it.
+- When there is nothing to show, the object is `schema`, `ok: false`, `version`,
+  `generated_at`, `error` and `auth_error`.
+- The exit code is the same as in the normal view: `0`, `1` (error) or `2` (weekly limit
+  ahead of pace). With `set -e` or `pipefail`, allow for `2`.
+- **Compatibility:** while `schema` is `1`, fields may be added but are never renamed,
+  removed or given another type.
+
+Percent of the weekly limit left:
+
+```bash
+pacenotch --json --ttl 180 | jq '.windows.seven_day.left_percent'
+```
+
+"Should I slow down?" (exits `0` when yes):
+
+```bash
+pacenotch --json --ttl 180 | jq -e '.weekly_ahead and (.data.stale | not)'
+```
+
+If `pacenotch` isn't on your `PATH`, call it inside the macOS app:
+`/Applications/pacenotch.app/Contents/MacOS/pacenotch --json`.
+
+**Don't poll in a tight loop.** Keep `--ttl` at 180 or more. A one-off run doesn't back off
+after HTTP 429, and a failed fetch doesn't refresh the cache, so every further call asks
+the endpoint again.
+
+`--raw` prints just the endpoint's response. If that is a stale cached copy, it says so on
+stderr.
 
 ## Platform notes
 

@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "ok": true,
+  "version": "test",
+  "generated_at": "2026-09-11T11:30:00Z",
+  "data": {
+    "source": "file",
+    "age_seconds": null,
+    "stale": false,
+    "error": null,
+    "auth_error": false,
+    "warning": null
+  },
+  "band_points": 5,
+  "weekly_ahead": false,
+  "windows": {
+    "five_hour": {
+      "label": "5h session",
+      "short": "5h",
+      "window_seconds": 18000,
+      "status": "under",
+      "status_text": "room to spare",
+      "used_percent": 12,
+      "left_percent": 88,
+      "pace_percent": 50,
+      "delta_points": -38,
+      "resets_at": "2026-09-11T14:00:00Z",
+      "resets_in_seconds": 9000,
+      "budget_percent": 35.2,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": 24,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    },
+    "seven_day": {
+      "label": "7d all models",
+      "short": "7d",
+      "window_seconds": 604800,
+      "status": "on",
+      "status_text": "on pace",
+      "used_percent": 64,
+      "left_percent": 36,
+      "pace_percent": 63.39,
+      "delta_points": 1,
+      "resets_at": "2026-09-14T00:59:59Z",
+      "resets_in_seconds": 221399,
+      "budget_percent": 14,
+      "flat_budget_percent": 14.3,
+      "budget_per": "day",
+      "projected_percent_at_reset": 101,
+      "limit_in_seconds": 215663,
+      "limit_before_reset": true
+    }
+  },
+  "extra_usage": {
+    "enabled": false,
+    "utilization_percent": null
+  },
+  "raw": {
+    "session_id": "00000000-0000-0000-0000-000000000000",
+    "model": {
+      "id": "claude-opus-5",
+      "display_name": "Opus"
+    },
+    "rate_limits": {
+      "five_hour": {
+        "used_percentage": 12,
+        "resets_at": 1789135200.75
+      },
+      "seven_day": {
+        "used_percentage": 64,
+        "resets_at": 1789347599
+      }
+    }
+  }
+}

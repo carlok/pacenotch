@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "ok": true,
+  "version": "test",
+  "generated_at": "2026-09-11T11:30:00Z",
+  "data": {
+    "source": "file",
+    "age_seconds": null,
+    "stale": false,
+    "error": null,
+    "auth_error": false,
+    "warning": null
+  },
+  "band_points": 5,
+  "weekly_ahead": false,
+  "windows": {
+    "five_hour": {
+      "label": "5h session",
+      "short": "5h",
+      "window_seconds": 18000,
+      "status": "idle",
+      "status_text": "not started",
+      "used_percent": 0,
+      "left_percent": 100,
+      "pace_percent": null,
+      "delta_points": null,
+      "resets_at": null,
+      "resets_in_seconds": null,
+      "budget_percent": null,
+      "flat_budget_percent": 20,
+      "budget_per": "hour",
+      "projected_percent_at_reset": null,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    },
+    "seven_day": {
+      "label": "7d all models",
+      "short": "7d",
+      "window_seconds": 604800,
+      "status": "idle",
+      "status_text": "not started",
+      "used_percent": 12.5,
+      "left_percent": 87.5,
+      "pace_percent": null,
+      "delta_points": null,
+      "resets_at": null,
+      "resets_in_seconds": null,
+      "budget_percent": null,
+      "flat_budget_percent": 14.3,
+      "budget_per": "day",
+      "projected_percent_at_reset": null,
+      "limit_in_seconds": null,
+      "limit_before_reset": false
+    }
+  },
+  "extra_usage": {
+    "enabled": false,
+    "utilization_percent": null
+  },
+  "raw": {
+    "five_hour": {
+      "utilization": 0,
+      "resets_at": null
+    },
+    "seven_day": {
+      "utilization": 12.5,
+      "resets_at": null
+    },
+    "seven_day_opus": null
+  }
+}

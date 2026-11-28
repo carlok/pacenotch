@@ -124,7 +124,13 @@ func Main(d Deps) int {
 		}
 		out.WriteByte('\n')
 		d.Stdout.Write(out.Bytes())
+		if res.Stale { // stderr only: stdout and the exit code stay as scripts know them
+			fmt.Fprintf(d.Stderr, "%s: STALE %s old: %s\n", Program, pace.Duration(res.Age), res.Err)
+		}
 		return 0
+	}
+	if opts.JSON {
+		return jsonReport(d, opts, loader, now)
 	}
 
 	vt := d.IsTerminal() && d.EnableVT()
@@ -141,9 +147,8 @@ func Main(d Deps) int {
 	if err != nil {
 		code := fail(err)
 		var le *usage.LoadError
-		if errors.As(err, &le) && strings.HasPrefix(le.Msg, "HTTP 401") && !refresh {
-			fmt.Fprintf(d.Stderr, "%s: tip: --refresh-token lets Claude Code refresh an expired token\n", Program)
-		}
+		errors.As(err, &le)
+		authTip(d, le, refresh)
 		return code
 	}
 	out, rows, err := frame(d, opts, res, now(), st)
