@@ -25,6 +25,8 @@ const (
 	// PrefServe and PrefServePort: the local JSON port.
 	PrefServe     = "serve"
 	PrefServePort = "servePort"
+	// PrefShowTray: show the icon in the menu bar or tray. It is read when pacenotch starts.
+	PrefShowTray = "showTray"
 )
 
 // Appearance values.
@@ -74,6 +76,9 @@ type Settings struct {
 	CheckUpdates bool // ask GitHub once a day for a newer release
 	Serve        bool // serve the JSON report on 127.0.0.1
 	ServePort    int
+	// ShowTray shows the icon in the menu bar or tray. Fyne cannot remove it while the app
+	// runs, so a change applies the next time pacenotch starts.
+	ShowTray bool
 }
 
 // DefaultSettings are used for anything not saved yet.
@@ -81,6 +86,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		Band: 5, TTL: 180, Notify: true, Theme: ThemeDark, RefreshToken: true, CheckUpdates: true,
 		ServePort: serve.DefaultPort, // the port itself is off until asked for
+		ShowTray:  true,
 	}
 }
 
@@ -124,6 +130,7 @@ func LoadSettings(st Store) Settings {
 		CheckUpdates: st.BoolWithFallback(PrefCheckUpdates, d.CheckUpdates),
 		Serve:        st.BoolWithFallback(PrefServe, d.Serve),
 		ServePort:    st.IntWithFallback(PrefServePort, d.ServePort),
+		ShowTray:     st.BoolWithFallback(PrefShowTray, d.ShowTray),
 	}
 	if !validPort(s.ServePort) {
 		s.ServePort = d.ServePort
@@ -152,6 +159,7 @@ func SaveSettings(st Store, s Settings) {
 	st.SetBool(PrefCheckUpdates, s.CheckUpdates)
 	st.SetBool(PrefServe, s.Serve)
 	st.SetInt(PrefServePort, s.ServePort)
+	st.SetBool(PrefShowTray, s.ShowTray)
 }
 
 // Overrides are command-line flags: they apply to this session and are never saved.
@@ -159,6 +167,7 @@ type Overrides struct {
 	Band    *float64
 	TTL     *int
 	Compact bool
+	NoTray  bool // --no-tray: no icon in the menu bar or tray this session
 }
 
 // With applies the overrides.
@@ -171,6 +180,9 @@ func (s Settings) With(o Overrides) Settings {
 	}
 	if o.Compact {
 		s.Compact = true
+	}
+	if o.NoTray {
+		s.ShowTray = false
 	}
 	return s
 }
@@ -215,6 +227,9 @@ func (m *SettingsModel) Update(change func(*Settings)) (before, after Settings, 
 	saved.Notify, saved.Theme, saved.ShowInDock = next.Notify, next.Theme, next.ShowInDock
 	saved.RefreshToken, saved.CheckUpdates = next.RefreshToken, next.CheckUpdates
 	saved.Serve, saved.ServePort = next.Serve, next.ServePort
+	if next.ShowTray != before.ShowTray {
+		saved.ShowTray, o.NoTray = next.ShowTray, false
+	}
 	m.saved, m.overrides = saved, o
 	SaveSettings(m.store, saved)
 	return before, m.Effective(), nil

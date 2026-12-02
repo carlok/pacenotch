@@ -3,7 +3,6 @@
 package gui
 
 import (
-	"runtime"
 	"strconv"
 
 	"fyne.io/fyne/v2"
@@ -19,6 +18,7 @@ const (
 	LabelCompact      = "Window"
 	LabelTheme        = "Appearance"
 	LabelDock         = "Dock"
+	LabelTray         = "Tray icon"
 	LabelRefreshToken = "Expired token"
 	LabelLogin        = "Login"
 	LabelUpdates      = "Updates"
@@ -31,7 +31,7 @@ func (u *UI) ShowSettings() {
 	if u.settingsWin == nil {
 		u.settingsWin = u.App.NewWindow("pacenotch settings")
 		u.settingsWin.SetCloseIntercept(u.settingsWin.Hide)
-		u.settingsWin.Resize(fyne.NewSize(500, 680))
+		u.settingsWin.Resize(fyne.NewSize(500, 760))
 	}
 	u.settingsWin.SetContent(u.settingsContent())
 	u.settingsWin.Show()
@@ -86,9 +86,31 @@ func (u *UI) settingsContent() fyne.CanvasObject {
 		&widget.FormItem{Text: LabelCompact, Widget: check("Compact: one line per window", s.Compact, func(s *Settings, v bool) { s.Compact = v })},
 		&widget.FormItem{Text: LabelTheme, Widget: theme},
 	)
-	if runtime.GOOS == "darwin" {
-		form.Append(LabelDock, check("Show in Dock and Cmd-Tab", s.ShowInDock, func(s *Settings, v bool) { s.ShowInDock = v }))
+	place := "tray"
+	if u.goos == "darwin" {
+		place = "menu bar"
+		dock := check("Show in Dock and Cmd-Tab", s.ShowInDock || !u.trayOn, func(s *Settings, v bool) { s.ShowInDock = v })
+		hint := "also lets you quit with Cmd-Q or the Dock menu"
+		if !u.trayOn {
+			dock.Disable() // there is no menu bar icon, so the Dock icon is the way back in
+			hint = "always on while the menu bar icon is hidden"
+		}
+		form.AppendItem(&widget.FormItem{Text: LabelDock, Widget: dock, HintText: hint})
 	}
+	trayHint := "takes effect when pacenotch restarts"
+	switch {
+	case !u.trayOn && s.ShowTray:
+		trayHint = "hidden until pacenotch restarts; closing the window quits it"
+	case u.trayOn && !s.ShowTray:
+		trayHint = "stays until pacenotch restarts; then closing the window quits it"
+	case !u.trayOn:
+		trayHint = "hidden this session; closing the window quits pacenotch"
+	}
+	form.AppendItem(&widget.FormItem{
+		Text:     LabelTray,
+		Widget:   check("Show the icon in the "+place, s.ShowTray, func(s *Settings, v bool) { s.ShowTray = v }),
+		HintText: trayHint,
+	})
 	if u.Autostart != nil {
 		on, err := u.Autostart.Enabled()
 		login := widget.NewCheck("Start pacenotch when I log in", nil)

@@ -174,7 +174,7 @@ line script without another API call.
 
 ### GUI
 
-`pacenotch gui [-b N] [-c] [--ttl SECS] [--from FILE]`, or open `pacenotch.app`, or run
+`pacenotch gui [-b N] [-c] [--ttl SECS] [--from FILE] [--no-tray]`, or open `pacenotch.app`, or run
 `pacenotch-gui_windows_amd64.exe`. The flags override the settings for that session only.
 
 - The **tray menu** has one line per window, like `7d  72% / pace 63%  ▲ slow down  · resets 2d 13h`,
@@ -185,11 +185,12 @@ line script without another API call.
   and save right away: the on-pace band, how often data is refreshed, notifications,
   compact window, appearance (Dark or System), *Show in Dock and Cmd-Tab* (macOS),
   *Refresh expired token through Claude Code*, *Start pacenotch when I log in* and
-  *Check for a newer release once a day* (on by default for new installs), and the
-  [local JSON port](#the-local-port) (off by default).
+  *Check for a newer release once a day* (on by default for new installs), the
+  [local JSON port](#the-local-port) (off by default) and *Show the icon in the menu bar or
+  tray*.
 - **Update notice:** with the update check on, pacenotch asks GitHub's latest-release API at
   most once a day. When a newer release exists, "Update available" appears in the tray menu
-  and the About window; the main action opens the GUI download for your platform when GitHub
+  the main window and the About window; the main action opens the GUI download for your platform when GitHub
   lists one, and *Release notes* opens the release page. Nothing is downloaded or installed
   automatically.
 - Everything **redraws every 60 seconds**, so the notch keeps moving; data is fetched only
@@ -201,6 +202,13 @@ line script without another API call.
 - **macOS, Show in Dock and Cmd-Tab** (Settings): on a MacBook the camera notch can hide
   menu bar icons. With this setting pacenotch behaves like a regular app: Dock icon,
   Cmd-Tab, the app menu with Quit, and a click on the Dock icon reopens the window.
+- **Hiding the icon** (Settings → *Show the icon in the menu bar or tray*, or `--no-tray` for
+  one session): for people who don't want an icon in the menu bar or tray. It applies the
+  next time pacenotch starts, because the toolkit can't remove an icon while the app runs.
+  Without the icon, **closing the window quits pacenotch** (nothing would be left to bring
+  it back), and on macOS the Dock icon is always on. The update notice and any problem
+  with the local port then show in the window. Starting pacenotch again while it runs
+  still brings its window up.
 
 ## For scripts and agents
 

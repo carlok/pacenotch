@@ -181,10 +181,19 @@ func (n *AheadNotifier) Update(v View) bool {
 	return fire
 }
 
-// ParseArgs accepts the GUI flags -b, -c, --ttl and --from. -b, --ttl and -c override the
-// saved settings for this session only.
+// ParseArgs accepts the GUI flags -b, -c, --ttl, --from and --no-tray. -b, --ttl, -c and
+// --no-tray override the saved settings for this session only.
 func ParseArgs(args []string) (tui.Options, Overrides, error) {
 	var ov Overrides
+	var rest []string
+	for _, a := range args {
+		if a == "--no-tray" {
+			ov.NoTray = true
+		} else {
+			rest = append(rest, a)
+		}
+	}
+	args = rest
 	o, err := tui.ParseArgs(args, DefaultSettings().TTL)
 	if err != nil {
 		return o, ov, err
@@ -194,8 +203,9 @@ func ParseArgs(args []string) (tui.Options, Overrides, error) {
 		return o, ov, nil
 	}
 	if o.Watch != def.Watch || o.Interval != def.Interval || o.Width != def.Width ||
-		o.Raw != def.Raw || o.Color != def.Color || o.ASCII != def.ASCII || o.Version != def.Version {
-		return o, ov, errors.New("the GUI accepts only -b, -c, --ttl and --from")
+		o.Raw != def.Raw || o.JSON != def.JSON || o.RefreshToken != def.RefreshToken ||
+		o.Color != def.Color || o.ASCII != def.ASCII || o.Version != def.Version {
+		return o, ov, errors.New("the GUI accepts only -b, -c, --ttl, --from and --no-tray")
 	}
 	if flagGiven(args, "-b", "--band") {
 		band := o.Band
@@ -229,6 +239,7 @@ const Help = `pacenotch gui: tray icon and window with the vertical pace notch
   -c           compact window, for this session (default: Settings)
   --ttl SECS   cache time before fetching again, for this session (default: Settings, 180)
   --from FILE  read JSON from FILE instead of the API
+  --no-tray    no icon in the menu bar or tray this session; closing the window then quits
 
 Everything else, and the saved defaults, is in the Settings window.
 `

@@ -111,6 +111,7 @@ func Main(ctx context.Context, args []string, version string, stdout, stderr io.
 		}
 	}
 	ui.PortStatus = ports.Status
+	ui.PortWarning = ports.Problem
 	applyPort(settings)
 	defer ports.Apply(false, 0)
 	var checkUpdates atomic.Bool
@@ -147,7 +148,7 @@ func Main(ctx context.Context, args []string, version string, stdout, stderr io.
 	showWindow.Store(&show)
 	setReopenHandler(show) // opened again while running
 	a.Lifecycle().SetOnStarted(func() {
-		startMacApp(ui.ShowInDock())
+		startMacApp(ui.DockOn())
 		go ctrl.Run(ctx, time.Minute, time.After)  // redraw every 60 s, fetch per TTL
 		go updater.Run(ctx, time.Hour, time.After) // at most one GitHub request a day, when enabled
 	})
