@@ -293,11 +293,42 @@ choice for frequent polling: asking it often costs the usage endpoint nothing.
 
 - Any user or program on this computer can read your usage while the port is on, including
   `raw` with the extra-usage money fields. On a shared computer, leave it off.
-- It listens on `127.0.0.1` only, so other computers can't connect. Use that address, not
-  your machine's name.
+- It listens on `127.0.0.1` (IPv4) only, so other computers can't connect. Use that
+  address, not your machine's name: `localhost` may resolve to `::1` first, and not every
+  HTTP client falls back to IPv4.
 - Web pages can't read it: a request must name `127.0.0.1` or `localhost` and the port in
   its `Host` header, must not carry an `Origin` header, and no CORS header is sent.
 - Only `GET` and `HEAD` on `/usage`. The token is never served.
+
+### Recipes for agents
+
+Paste this into the instructions of an agent (a `CLAUDE.md`, a system prompt):
+
+> Before a long task, read `http://127.0.0.1:47615/usage` (pacenotch). If `ok` is false or
+> `data.stale` is true, don't rely on the numbers. If `weekly_ahead` is true, slow down or
+> stop and tell me.
+
+A shell check that returns `0` (go on), `1` (slow down) or `2` (no usable answer: pacenotch
+isn't running, or its data is stale), so a script can tell "slow down" from "unknown":
+
+```bash
+room_left() {
+  local j
+  j=$(curl -fsS -m 2 http://127.0.0.1:47615/usage) || return 2
+  jq -e '.data.stale | not' <<<"$j" >/dev/null || return 2
+  jq -e '.weekly_ahead | not' <<<"$j" >/dev/null
+}
+
+room_left; case $? in 1) echo "slow down";; 2) echo "pacenotch has no data";; esac
+```
+
+One line for a status line, which works on Ultra too (no `five_hour` window):
+
+```bash
+curl -fs -m 1 http://127.0.0.1:47615/usage | jq -r '[(.windows.five_hour // empty | "5h \(.left_percent)%"), (.windows.seven_day // empty | "7d \(.left_percent)%")] | join(" · ") + " left"'
+```
+
+It prints `5h 88% · 7d 93% left`, or `7d 59% left` without a 5-hour window.
 
 ## Platform notes
 
@@ -365,6 +396,9 @@ make fuzz         # short fuzz runs (CI runs 30 s per target, on Linux)
 make golden       # regenerate testdata/golden; review the diff
 make screenshots  # README images in docs/
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules a change has to meet, and
+[SECURITY.md](SECURITY.md) to report a vulnerability.
 
 CI also runs `govulncheck` on Linux; it fails the build when pacenotch's code reaches a
 known vulnerability in Go or in a dependency.
