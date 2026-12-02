@@ -39,6 +39,16 @@ func (p *PortSwitch) Apply(on bool, port int) error {
 	return nil
 }
 
+// Problem is why the port could not be opened, or "" when there is nothing wrong.
+func (p *PortSwitch) Problem() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.err == nil {
+		return ""
+	}
+	return "not serving: " + p.err.Error()
+}
+
 // Status is the line under the setting.
 func (p *PortSwitch) Status() string {
 	p.mu.Lock()

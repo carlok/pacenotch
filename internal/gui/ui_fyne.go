@@ -48,6 +48,9 @@ type UI struct {
 	OnSettings func(before, after Settings)
 	// PortStatus describes the local JSON port for Settings; nil shows the plain hint.
 	PortStatus func() string
+	// PortWarning is why the local port could not open, "" when all is well; the main window
+	// shows it, because stderr is invisible in an app bundle.
+	PortWarning func() string
 
 	view        View
 	notifier    AheadNotifier
@@ -55,6 +58,8 @@ type UI struct {
 	settingsWin fyne.Window
 	loginErr    error          // the last failed change of the login item
 	update      update.Release // a newer release, when one is known
+	trayOn      bool           // the tray was created this session; fixed at startup
+	goos        string         // runtime.GOOS; a field so tests can try another system
 }
 
 // SetUpdate shows (or, with an empty release, hides) the "update available" notice.
@@ -89,10 +94,11 @@ func (u *UI) openReleaseLink(raw string) {
 
 // NewUI creates the main window (hidden) and applies the saved settings.
 func NewUI(a fyne.App, version string) *UI {
-	u := &UI{App: a, Version: version, view: Loading, Quit: a.Quit, Settings: NewSettingsModel(a.Preferences(), Overrides{})}
+	u := &UI{App: a, Version: version, view: Loading, Quit: a.Quit, Settings: NewSettingsModel(a.Preferences(), Overrides{}), goos: runtime.GOOS}
+	u.trayOn = u.Settings.Effective().ShowTray
 	u.applyTheme()
 	u.Window = a.NewWindow("pacenotch")
-	u.Window.SetCloseIntercept(u.Window.Hide) // closing the window leaves the tray running
+	u.Window.SetCloseIntercept(u.closeWindow)
 	u.Window.Resize(windowSize(u.Compact()))
 	// Cmd-Q on macOS, Ctrl-Q elsewhere: quits even when the menu bar icon is hidden
 	u.Window.Canvas().AddShortcut(QuitShortcut, func(fyne.Shortcut) { u.Quit() })
@@ -106,9 +112,20 @@ func NewUI(a fyne.App, version string) *UI {
 	return u
 }
 
+// closeWindow is what the window's close button does: hide it and leave the tray running,
+// or, with no tray, quit, since nothing else would be left to bring the window back.
+func (u *UI) closeWindow() {
+	if u.trayOn {
+		u.Window.Hide()
+	} else {
+		u.Quit()
+	}
+}
+
 // ApplyOverrides sets this session's command-line overrides.
 func (u *UI) ApplyOverrides(o Overrides) {
 	u.Settings = NewSettingsModel(u.App.Preferences(), o)
+	u.trayOn = u.Settings.Effective().ShowTray
 	u.applyTheme()
 	u.Window.Resize(windowSize(u.Compact()))
 }
@@ -133,7 +150,7 @@ func (u *UI) Show(v View) {
 
 func (u *UI) render() {
 	u.Window.SetContent(u.content())
-	if desk, ok := u.App.(desktop.App); ok {
+	if desk, ok := u.App.(desktop.App); ok && u.trayOn {
 		desk.SetSystemTrayMenu(u.Menu())
 		desk.SetSystemTrayIcon(u.TrayResource())
 	}
@@ -153,7 +170,7 @@ func (u *UI) Update(change func(*Settings)) error {
 		u.Window.Resize(windowSize(after.Compact))
 	}
 	if after.ShowInDock != before.ShowInDock {
-		setDockVisible(after.ShowInDock)
+		setDockVisible(u.DockOn())
 	}
 	if u.OnSettings != nil {
 		u.OnSettings(before, after)
@@ -179,6 +196,14 @@ func (u *UI) SetCompact(on bool) { u.Update(func(s *Settings) { s.Compact = on }
 
 // ShowInDock reports whether pacenotch shows in the Dock and Cmd-Tab (macOS).
 func (u *UI) ShowInDock() bool { return u.Settings.Effective().ShowInDock }
+
+// TrayOn reports whether the icon in the menu bar or tray exists this session. Fyne cannot
+// remove it while the app runs, so this is decided when pacenotch starts.
+func (u *UI) TrayOn() bool { return u.trayOn }
+
+// DockOn is whether the Dock icon shows (macOS): the setting, or always when there is no
+// menu bar icon, because nothing else would reach the app.
+func (u *UI) DockOn() bool { return u.ShowInDock() || !u.trayOn }
 
 // SetShowInDock saves the Dock mode and applies it right away.
 func (u *UI) SetShowInDock(on bool) { u.Update(func(s *Settings) { s.ShowInDock = on }) }
@@ -310,6 +335,22 @@ func (u *UI) content() fyne.CanvasObject {
 	}
 	if v.Warn != "" {
 		body.Add(styled(v.Warn, tone(ToneWarn, th), false))
+	}
+	if u.PortWarning != nil {
+		if w := u.PortWarning(); w != "" {
+			body.Add(styled("Local JSON port: "+w, tone(ToneWarn, th), false))
+		}
+	}
+	if text := UpdateText(u.update); text != "" {
+		// also here, not only in the tray menu: the icon may be hidden, or under the camera notch
+		line := container.NewHBox()
+		if dl, err := url.Parse(u.updateDownloadURL()); err == nil {
+			line.Add(widget.NewHyperlink(text, dl))
+		}
+		if notes, err := url.Parse(u.update.URL); err == nil {
+			line.Add(widget.NewHyperlink("Release notes", notes))
+		}
+		body.Add(line)
 	}
 
 	compact := widget.NewCheck("Compact", nil)

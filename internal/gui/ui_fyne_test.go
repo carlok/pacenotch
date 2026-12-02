@@ -284,6 +284,159 @@ func TestLocalPortSetting(t *testing.T) {
 	}
 }
 
+// trayApp is a test app that counts how often the tray is set, as the desktop driver would.
+type trayApp struct {
+	fyne.App
+	menus, icons int
+}
+
+func (a *trayApp) SetSystemTrayMenu(*fyne.Menu)    { a.menus++ }
+func (a *trayApp) SetSystemTrayIcon(fyne.Resource) { a.icons++ }
+func (a *trayApp) SetSystemTrayWindow(fyne.Window) {}
+
+func TestHiddenTray(t *testing.T) {
+	// the tray exists by default, and closing the window only hides it
+	on := &trayApp{App: test.NewTempApp(t)}
+	u := NewUI(on, "test")
+	quits := 0
+	u.Quit = func() { quits++ }
+	u.Start()
+	if !u.TrayOn() || on.menus == 0 || on.icons == 0 {
+		t.Fatalf("tray on: %v menus %d icons %d", u.TrayOn(), on.menus, on.icons)
+	}
+	if u.DockOn() != u.ShowInDock() {
+		t.Error("with a tray, the Dock icon follows its own setting")
+	}
+	u.closeWindow()
+	if quits != 0 {
+		t.Error("with a tray, closing the window must not quit")
+	}
+
+	// hidden in the settings: nothing changes until pacenotch starts again
+	u.Update(func(s *Settings) { s.ShowTray = false })
+	menus := on.menus
+	u.Show(sampleView(t))
+	if !u.TrayOn() || on.menus <= menus {
+		t.Error("the tray stays for the rest of this session")
+	}
+
+	// a new session reads the saved choice: no tray at all, and closing the window quits
+	off := &trayApp{App: on.App}
+	u2 := NewUI(off, "test")
+	quits2 := 0
+	u2.Quit = func() { quits2++ }
+	u2.Start()
+	u2.Show(sampleView(t))
+	if u2.TrayOn() || off.menus != 0 || off.icons != 0 {
+		t.Fatalf("tray off: %v menus %d icons %d", u2.TrayOn(), off.menus, off.icons)
+	}
+	if !u2.DockOn() {
+		t.Error("without the menu bar icon the Dock icon is always on")
+	}
+	u2.closeWindow()
+	if quits2 != 1 {
+		t.Errorf("closing the window without a tray must quit: %d", quits2)
+	}
+	if !strings.Contains(strings.Join(texts(u2.Window.Content()), "\n"), "7d all models") {
+		t.Error("the window still works")
+	}
+
+	// --no-tray is the same for one session and saves nothing
+	fresh := &trayApp{App: test.NewTempApp(t)}
+	u3 := NewUI(fresh, "test")
+	u3.ApplyOverrides(Overrides{NoTray: true})
+	u3.Start()
+	if u3.TrayOn() || fresh.menus != 0 || fresh.Preferences().BoolWithFallback(PrefShowTray, true) != true {
+		t.Errorf("--no-tray: on %v menus %d", u3.TrayOn(), fresh.menus)
+	}
+}
+
+func TestTraySettingsRow(t *testing.T) {
+	hints := func(u *UI) string { return strings.Join(texts(u.settingsWin.Content()), "\n") }
+	for _, goos := range []string{"darwin", "linux"} {
+		a := test.NewTempApp(t)
+		u := NewUI(a, "test")
+		u.goos = goos
+		u.Start()
+		u.ShowSettings()
+		all := hints(u)
+		place := map[string]string{"darwin": "menu bar", "linux": "tray"}[goos]
+		row := formWidget(u.settingsWin.Content(), LabelTray).(*widget.Check)
+		if !row.Checked || row.Text != "Show the icon in the "+place || !strings.Contains(all, "takes effect when pacenotch restarts") {
+			t.Fatalf("%s: %q %v\n%s", goos, row.Text, row.Checked, all)
+		}
+		if goos == "darwin" && formWidget(u.settingsWin.Content(), LabelDock).(*widget.Check).Disabled() {
+			t.Error("the Dock option is free while the icon shows")
+		}
+		if goos == "linux" && formWidget(u.settingsWin.Content(), LabelDock) != nil {
+			t.Error("only macOS has a Dock")
+		}
+
+		test.Tap(row) // hide it: saved, but this session keeps its icon
+		all = hints(u)
+		if a.Preferences().BoolWithFallback(PrefShowTray, true) || !u.TrayOn() || !strings.Contains(all, "stays until pacenotch restarts") {
+			t.Errorf("%s hiding: tray %v\n%s", goos, u.TrayOn(), all)
+		}
+
+		// the next session starts without the icon
+		u2 := NewUI(a, "test")
+		u2.goos = goos
+		u2.Start()
+		u2.ShowSettings()
+		all = hints(u2)
+		if u2.TrayOn() || !strings.Contains(all, "hidden this session; closing the window quits pacenotch") {
+			t.Errorf("%s hidden: tray %v\n%s", goos, u2.TrayOn(), all)
+		}
+		if goos == "darwin" {
+			dock := formWidget(u2.settingsWin.Content(), LabelDock).(*widget.Check)
+			if !dock.Checked || !dock.Disabled() || !strings.Contains(all, "always on while the menu bar icon is hidden") {
+				t.Errorf("the Dock option must be forced on: %v %v\n%s", dock.Checked, dock.Disabled(), all)
+			}
+		}
+		test.Tap(formWidget(u2.settingsWin.Content(), LabelTray).(*widget.Check)) // show it again
+		if !a.Preferences().BoolWithFallback(PrefShowTray, false) || !strings.Contains(hints(u2), "hidden until pacenotch restarts") {
+			t.Errorf("%s showing again:\n%s", goos, hints(u2))
+		}
+	}
+}
+
+func TestUpdateAndPortLinesInTheWindow(t *testing.T) {
+	a := test.NewTempApp(t)
+	u := NewUI(a, "test")
+	u.Start()
+	u.Show(sampleView(t))
+	all := func() string { return strings.Join(texts(u.Window.Content()), "\n") }
+	if strings.Contains(all(), "Update available") || strings.Contains(all(), "Local JSON port") {
+		t.Fatalf("nothing to say yet:\n%s", all())
+	}
+
+	rel := update.Release{Tag: "v9.0.0", URL: update.ReleasesPrefix + "tag/v9.0.0", DownloadURL: update.DownloadPrefix + "v9.0.0/pacenotch-gui_linux_amd64"}
+	u.SetUpdate(rel)
+	if !strings.Contains(all(), "Update available: v9.0.0") || !strings.Contains(all(), "Release notes") {
+		t.Errorf("the update must show in the window, not only in the tray menu:\n%s", all())
+	}
+	u.SetCompact(true)
+	if !strings.Contains(all(), "Update available: v9.0.0") {
+		t.Errorf("also in the compact window:\n%s", all())
+	}
+	u.SetUpdate(update.Release{})
+	if strings.Contains(all(), "Update available") {
+		t.Error("the line goes away with the update")
+	}
+
+	problem := "not serving: address in use"
+	u.PortWarning = func() string { return problem }
+	u.Show(sampleView(t))
+	if !strings.Contains(all(), "Local JSON port: not serving: address in use") {
+		t.Errorf("a port problem must show in the window:\n%s", all())
+	}
+	problem = ""
+	u.Show(sampleView(t))
+	if strings.Contains(all(), "Local JSON port") {
+		t.Error("and clear when it is fixed")
+	}
+}
+
 func TestCompactWindow(t *testing.T) {
 	a := test.NewTempApp(t)
 	u := NewUI(a, "test")

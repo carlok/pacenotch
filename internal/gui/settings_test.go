@@ -135,6 +135,32 @@ func TestParsePortAndSaving(t *testing.T) {
 	}
 }
 
+func TestShowTraySetting(t *testing.T) {
+	if !DefaultSettings().ShowTray || !LoadSettings(mapStore{}).ShowTray {
+		t.Error("the tray icon is shown unless the user hides it")
+	}
+	st := mapStore{}
+	SaveSettings(st, Settings{Band: 5, TTL: 180, Theme: ThemeDark, ServePort: 47615})
+	if st[PrefShowTray] != false || LoadSettings(st).ShowTray {
+		t.Errorf("a hidden icon is saved: %v", st)
+	}
+
+	// --no-tray hides it for the session only; the user's own choice replaces the flag
+	m := NewSettingsModel(mapStore{}, Overrides{NoTray: true})
+	if m.Effective().ShowTray || !m.saved.ShowTray {
+		t.Fatalf("effective %v saved %v", m.Effective().ShowTray, m.saved.ShowTray)
+	}
+	if _, after, err := m.Update(func(s *Settings) { s.Notify = false }); err != nil || after.ShowTray || !m.Overrides().NoTray {
+		t.Errorf("another change keeps the flag: %+v %v", after, err)
+	}
+	if _, after, err := m.Update(func(s *Settings) { s.ShowTray = true }); err != nil || !after.ShowTray || m.Overrides().NoTray {
+		t.Errorf("turning it on drops the flag: %+v %v", after, err)
+	}
+	if _, after, _ := m.Update(func(s *Settings) { s.ShowTray = false }); after.ShowTray || m.saved.ShowTray {
+		t.Errorf("turning it off is saved: %+v", after)
+	}
+}
+
 func TestWith(t *testing.T) {
 	b, ttl := 2.0, 120
 	s := DefaultSettings().With(Overrides{Band: &b, TTL: &ttl, Compact: true})

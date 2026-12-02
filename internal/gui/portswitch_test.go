@@ -46,4 +46,18 @@ func TestPortSwitch(t *testing.T) {
 	step(false, 5002, PortHint)
 	fail = nil
 	step(true, 5002, "serving http://127.0.0.1:5002/usage", "start 5002")
+
+	if p.Problem() != "" {
+		t.Errorf("no problem while serving: %q", p.Problem())
+	}
+	fail = errors.New("address in use")
+	step(true, 5003, "not serving: address in use", "close 5002", "start 5003")
+	if p.Problem() != "not serving: address in use" {
+		t.Errorf("problem %q", p.Problem())
+	}
+	fail = nil
+	p.Apply(false, 0)
+	if p.Problem() != "" {
+		t.Errorf("turning it off clears the problem: %q", p.Problem())
+	}
 }

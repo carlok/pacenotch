@@ -160,12 +160,18 @@ func TestParseArgs(t *testing.T) {
 	if o, _, err = ParseArgs([]string{"-h"}); err != nil || !o.Help {
 		t.Errorf("help: %+v %v", o, err)
 	}
-	for _, args := range [][]string{{"-w"}, {"--raw"}, {"--width", "3"}, {"--color", "never"}, {"--ascii"}, {"--version"}} {
-		if _, _, err := ParseArgs(args); err == nil || err.Error() != "the GUI accepts only -b, -c, --ttl and --from" {
+	if o, ov, err = ParseArgs([]string{"--no-tray", "-c"}); err != nil || !ov.NoTray || !ov.Compact || o.Help {
+		t.Errorf("--no-tray: %+v %+v %v", o, ov, err)
+	}
+	if _, ov, _ = ParseArgs(nil); ov.NoTray {
+		t.Error("the tray is on unless asked otherwise")
+	}
+	for _, args := range [][]string{{"-w"}, {"--raw"}, {"--json"}, {"--refresh-token"}, {"--width", "3"}, {"--color", "never"}, {"--ascii"}, {"--version"}} {
+		if _, _, err := ParseArgs(args); err == nil || err.Error() != "the GUI accepts only -b, -c, --ttl, --from and --no-tray" {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
-	for _, args := range [][]string{{"--bogus"}, {"-b", "0"}, {"--ttl", "10"}} {
+	for _, args := range [][]string{{"--bogus"}, {"-b", "0"}, {"--ttl", "10"}, {"--no-tray=1"}} {
 		if _, _, err := ParseArgs(args); err == nil {
 			t.Errorf("%v must be an error", args)
 		}
