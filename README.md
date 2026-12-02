@@ -377,16 +377,17 @@ tests for the timestamp and response parsers, and the token-leak tests cover the
 **Reading the coverage.** `make cover` ends with a gate table like this one:
 
 ```text
-rule                              coverage   minimum  result
 internal/pace                       100.0%      100%  ok (98/98 statements)
 internal/usage                      100.0%       90%  ok (312/312 statements)
-internal/tui                         99.6%       90%  ok (284/285 statements)
-internal/gui(model+raster)          100.0%       90%  ok (334/334 statements)
+internal/tui                         99.5%       90%  ok (380/382 statements)
+internal/gui(model+raster)          100.0%       90%  ok (369/369 statements)
 internal/claudecli                  100.0%       90%  ok (82/82 statements)
 internal/instance                   100.0%       90%  ok (41/41 statements)
 internal/autostart                  100.0%       90%  ok (102/102 statements)
-internal/update                      96.8%       90%  ok (60/62 statements)
-module(unit+e2e)                     99.8%       85%  ok (1326/1329 statements)
+internal/update                     100.0%       90%  ok (62/62 statements)
+internal/report                     100.0%       90%  ok (47/47 statements)
+internal/serve                       98.1%       90%  ok (53/54 statements)
+module(unit+e2e)                     99.8%       85%  ok (1559/1562 statements)
 ```
 
 The minimums live in `scripts/coverage-thresholds.txt`. The profile merges the unit tests
@@ -396,10 +397,16 @@ per OS as the `coverage-<OS>` artifact. The Fyne glue (`internal/gui/*_fyne.go`)
 own tests but no gate: everything it displays comes from the tested view-model and bar
 rasterizer.
 
-**Layout.** `internal/usage` (credentials, fetch, cache, parsing), `internal/pace` (the
-math), `internal/tui` (terminal renderer, watch mode), `internal/gui` (view-model, the one
-bar rasterizer shared by window and tray, Fyne glue), `e2e`, `cmd/pacenotch`,
-`cmd/pacenotch-gui`.
+**Layout.**
+- `internal/usage`: credentials, fetch, cache, parsing, and the recovery of an expired token.
+- `internal/pace`: the math. Pure functions, gated at 100%.
+- `internal/report`: the JSON for `--json` and the local port, built from the pace rows.
+- `internal/serve`: the local port (`127.0.0.1`, no key).
+- `internal/tui`: the terminal renderer, watch mode, `--json` and `pacenotch serve`.
+- `internal/gui`: the view model, the one bar rasterizer shared by window and tray, settings, and the Fyne glue (`*_fyne.go`, behind the `gui` build tag).
+- `internal/claudecli`: finds Claude Code and runs the tiny request that refreshes its token.
+- `internal/instance`, `internal/autostart`, `internal/update`: one window at a time, start at login, and the daily check for a newer release.
+- `e2e`, `cmd/pacenotch`, `cmd/pacenotch-gui`.
 
 **Vendored systray.** Fyne's tray code forces macOS menu bar icons into a 16×16-point
 square. `third_party/systray` is `fyne.io/systray` with a two-line patch that keeps the
