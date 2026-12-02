@@ -1,7 +1,7 @@
 # Local patch to fyne.io/systray
 
 Vendored from `fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4`, the version
-required by `fyne.io/fyne/v2 v2.8.1`, and wired in with a `replace` in the top-level
+required by `fyne.io/fyne/v2` v2.8.1 through v2.8.3, and wired in with a `replace` in the top-level
 `go.mod`. The license is unchanged (Apache 2.0, see `LICENSE`).
 
 ## Change

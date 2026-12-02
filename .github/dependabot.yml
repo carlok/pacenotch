@@ -1,0 +1,23 @@
+# Weekly, grouped update PRs. Review and merge them yourself; nothing lands by itself.
+# After a Fyne bump, check that the systray patch still applies (third_party/systray).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      go-modules:
+        patterns: ["*"]
+    ignore:
+      # replaced by the vendored copy in third_party/systray
+      - dependency-name: fyne.io/systray
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      github-actions:
+        patterns: ["*"]

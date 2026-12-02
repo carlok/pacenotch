@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -188,4 +189,27 @@ func FuzzGUIAssetURL(f *testing.F) {
 			t.Fatalf("GUIAssetURL(%q/%q, %q/%q, %s, %s) = %q", n1, u1, n2, u2, goos, goarch, got)
 		}
 	})
+}
+
+// A checker with no platform set looks for the download of the machine it runs on.
+func TestLatestDefaultsToThisPlatform(t *testing.T) {
+	var assets []Asset
+	var json strings.Builder
+	json.WriteString(`{"tag_name":"v0.4.0","html_url":"` + ReleasesPrefix + `tag/v0.4.0","assets":[`)
+	for i, name := range []string{"pacenotch-gui_linux_amd64", "pacenotch-gui_macos_universal.zip", "pacenotch-gui_windows_amd64.exe"} {
+		u := DownloadPrefix + "v0.4.0/" + name
+		assets = append(assets, Asset{Name: name, URL: u})
+		if i > 0 {
+			json.WriteString(",")
+		}
+		json.WriteString(`{"name":"` + name + `","browser_download_url":"` + u + `"}`)
+	}
+	json.WriteString("]}")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, json.String()) }))
+	defer srv.Close()
+
+	got, err := (&Checker{URL: srv.URL, Client: srv.Client(), Timeout: time.Second}).Latest(context.Background())
+	if err != nil || got.DownloadURL != GUIAssetURL(assets, runtime.GOOS, runtime.GOARCH) {
+		t.Errorf("%+v, %v", got, err)
+	}
 }

@@ -293,11 +293,42 @@ choice for frequent polling: asking it often costs the usage endpoint nothing.
 
 - Any user or program on this computer can read your usage while the port is on, including
   `raw` with the extra-usage money fields. On a shared computer, leave it off.
-- It listens on `127.0.0.1` only, so other computers can't connect. Use that address, not
-  your machine's name.
+- It listens on `127.0.0.1` (IPv4) only, so other computers can't connect. Use that
+  address, not your machine's name: `localhost` may resolve to `::1` first, and not every
+  HTTP client falls back to IPv4.
 - Web pages can't read it: a request must name `127.0.0.1` or `localhost` and the port in
   its `Host` header, must not carry an `Origin` header, and no CORS header is sent.
 - Only `GET` and `HEAD` on `/usage`. The token is never served.
+
+### Recipes for agents
+
+Paste this into the instructions of an agent (a `CLAUDE.md`, a system prompt):
+
+> Before a long task, read `http://127.0.0.1:47615/usage` (pacenotch). If `ok` is false or
+> `data.stale` is true, don't rely on the numbers. If `weekly_ahead` is true, slow down or
+> stop and tell me.
+
+A shell check that returns `0` (go on), `1` (slow down) or `2` (no usable answer: pacenotch
+isn't running, or its data is stale), so a script can tell "slow down" from "unknown":
+
+```bash
+room_left() {
+  local j
+  j=$(curl -fsS -m 2 http://127.0.0.1:47615/usage) || return 2
+  jq -e '.data.stale | not' <<<"$j" >/dev/null || return 2
+  jq -e '.weekly_ahead | not' <<<"$j" >/dev/null
+}
+
+room_left; case $? in 1) echo "slow down";; 2) echo "pacenotch has no data";; esac
+```
+
+One line for a status line, which works on Ultra too (no `five_hour` window):
+
+```bash
+curl -fs -m 1 http://127.0.0.1:47615/usage | jq -r '[(.windows.five_hour // empty | "5h \(.left_percent)%"), (.windows.seven_day // empty | "7d \(.left_percent)%")] | join(" · ") + " left"'
+```
+
+It prints `5h 88% · 7d 93% left`, or `7d 59% left` without a 5-hour window.
 
 ## Platform notes
 
@@ -366,6 +397,9 @@ make golden       # regenerate testdata/golden; review the diff
 make screenshots  # README images in docs/
 ```
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules a change has to meet, and
+[SECURITY.md](SECURITY.md) to report a vulnerability.
+
 CI also runs `govulncheck` on Linux; it fails the build when pacenotch's code reaches a
 known vulnerability in Go or in a dependency.
 
@@ -377,16 +411,17 @@ tests for the timestamp and response parsers, and the token-leak tests cover the
 **Reading the coverage.** `make cover` ends with a gate table like this one:
 
 ```text
-rule                              coverage   minimum  result
 internal/pace                       100.0%      100%  ok (98/98 statements)
 internal/usage                      100.0%       90%  ok (312/312 statements)
-internal/tui                         99.6%       90%  ok (284/285 statements)
-internal/gui(model+raster)          100.0%       90%  ok (334/334 statements)
+internal/tui                         99.5%       90%  ok (380/382 statements)
+internal/gui(model+raster)          100.0%       90%  ok (369/369 statements)
 internal/claudecli                  100.0%       90%  ok (82/82 statements)
 internal/instance                   100.0%       90%  ok (41/41 statements)
 internal/autostart                  100.0%       90%  ok (102/102 statements)
-internal/update                      96.8%       90%  ok (60/62 statements)
-module(unit+e2e)                     99.8%       85%  ok (1326/1329 statements)
+internal/update                     100.0%       90%  ok (62/62 statements)
+internal/report                     100.0%       90%  ok (47/47 statements)
+internal/serve                       98.1%       90%  ok (53/54 statements)
+module(unit+e2e)                     99.8%       85%  ok (1559/1562 statements)
 ```
 
 The minimums live in `scripts/coverage-thresholds.txt`. The profile merges the unit tests
@@ -396,10 +431,16 @@ per OS as the `coverage-<OS>` artifact. The Fyne glue (`internal/gui/*_fyne.go`)
 own tests but no gate: everything it displays comes from the tested view-model and bar
 rasterizer.
 
-**Layout.** `internal/usage` (credentials, fetch, cache, parsing), `internal/pace` (the
-math), `internal/tui` (terminal renderer, watch mode), `internal/gui` (view-model, the one
-bar rasterizer shared by window and tray, Fyne glue), `e2e`, `cmd/pacenotch`,
-`cmd/pacenotch-gui`.
+**Layout.**
+- `internal/usage`: credentials, fetch, cache, parsing, and the recovery of an expired token.
+- `internal/pace`: the math. Pure functions, gated at 100%.
+- `internal/report`: the JSON for `--json` and the local port, built from the pace rows.
+- `internal/serve`: the local port (`127.0.0.1`, no key).
+- `internal/tui`: the terminal renderer, watch mode, `--json` and `pacenotch serve`.
+- `internal/gui`: the view model, the one bar rasterizer shared by window and tray, settings, and the Fyne glue (`*_fyne.go`, behind the `gui` build tag).
+- `internal/claudecli`: finds Claude Code and runs the tiny request that refreshes its token.
+- `internal/instance`, `internal/autostart`, `internal/update`: one window at a time, start at login, and the daily check for a newer release.
+- `e2e`, `cmd/pacenotch`, `cmd/pacenotch-gui`.
 
 **Vendored systray.** Fyne's tray code forces macOS menu bar icons into a 16×16-point
 square. `third_party/systray` is `fyne.io/systray` with a two-line patch that keeps the
