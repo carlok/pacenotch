@@ -81,9 +81,9 @@ func TestScreenshots(t *testing.T) {
 			a.Settings().SetTheme(forcedVariant{theme.DefaultTheme(), theme.VariantLight})
 		}
 		u.Show(v)
-		capture(t, u.Window, windowSize(false, false), filepath.Join(dir, "window-"+name+".png"))
+		capture(t, u.Window, u.Window.Canvas().Size(), filepath.Join(dir, "window-"+name+".png"))
 		u.SetCompact(true)
-		capture(t, u.Window, windowSize(true, false), filepath.Join(dir, "window-compact-"+name+".png"))
+		capture(t, u.Window, u.Window.Canvas().Size(), filepath.Join(dir, "window-compact-"+name+".png"))
 		u.SetCompact(false)
 
 		// the delta charts, full and compact
@@ -91,15 +91,16 @@ func TestScreenshots(t *testing.T) {
 		withCharts.AttachCharts(syntheticHistory(v, now.Unix()), now)
 		u.SetCharts(true)
 		u.Show(withCharts)
-		capture(t, u.Window, fyne.NewSize(640, 780), filepath.Join(dir, "window-charts-"+name+".png"))
+		capture(t, u.Window, u.Window.Canvas().Size(), filepath.Join(dir, "window-charts-"+name+".png"))
 		u.SetCompact(true)
-		capture(t, u.Window, windowSize(true, true), filepath.Join(dir, "window-charts-compact-"+name+".png"))
+		capture(t, u.Window, u.Window.Canvas().Size(), filepath.Join(dir, "window-charts-compact-"+name+".png"))
 		u.SetCompact(false)
 		u.SetCharts(false)
 		u.Show(v)
 		if name == "dark" { // an Ultra account: a 7d window and no 5h one
 			u.Show(ultra)
-			capture(t, u.Window, fyne.NewSize(620, 300), filepath.Join(dir, "window-ultra-"+name+".png"))
+			u.Window.Resize(fyne.NewSize(fullWidth, u.fitHeight()))
+			capture(t, u.Window, u.Window.Canvas().Size(), filepath.Join(dir, "window-ultra-"+name+".png"))
 			u.Show(v)
 		}
 		u.ShowAbout()

@@ -208,6 +208,8 @@ line script without another API call.
   while it ran: the history starts the first time you run this version and builds up. It
   is kept in `history.jsonl` next to the usage cache, as window percentages and reset times
   only (about 8 days of it, at most one sample every 4 minutes per window).
+  The window is sized to fit its rows, with or without charts; if you make it taller, the
+  extra height goes to the charts and nothing else.
 - **Update notice:** with the update check on, pacenotch asks GitHub's latest-release API at
   most once a day. When a newer release exists, "Update available" appears in the tray menu
   the main window and the About window; the main action opens the GUI download for your platform when GitHub

@@ -5,6 +5,7 @@ package gui
 import (
 	"context"
 	"errors"
+	"image/color"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -14,6 +15,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -731,8 +733,9 @@ func TestChartsButtonAndLayout(t *testing.T) {
 	if u.ChartsOn() || len(charts(u.Window.Content())) != 0 || strings.Contains(all(), "Δ vs pace") {
 		t.Fatalf("charts are off by default:\n%s", all())
 	}
-	if u.Window.Canvas().Size() != windowSize(false, false) {
-		t.Errorf("size %v", u.Window.Canvas().Size())
+	plain := u.Window.Canvas().Size()
+	if plain.Width != fullWidth || plain.Height != u.fitHeight() || plain.Height >= windowSize(false, false).Height {
+		t.Errorf("the window fits its rows, no more: %v (first guess %v)", plain, windowSize(false, false))
 	}
 	btn := findButton(u.Window.Content(), "Charts")
 	if btn == nil || btn.Icon.Name() != theme.VisibilityIcon().Name() {
@@ -753,8 +756,8 @@ func TestChartsButtonAndLayout(t *testing.T) {
 	if !strings.Contains(all(), "now +9, peak +14, low -6") {
 		t.Errorf("the 7d caption shows the delta beside its bar (+9):\n%s", all())
 	}
-	if u.Window.Canvas().Size() != windowSize(false, true) || windowSize(false, true).Height <= windowSize(false, false).Height {
-		t.Errorf("the window grows: %v", u.Window.Canvas().Size())
+	if got := u.Window.Canvas().Size(); got.Width != fullWidth || got.Height != u.fitHeight() || got.Height <= plain.Height {
+		t.Errorf("the window grows to fit the charts: %v (was %v)", got, plain)
 	}
 	if on := findButton(u.Window.Content(), "Charts"); on == nil || on.Icon.Name() != theme.VisibilityOffIcon().Name() {
 		t.Error("with the charts showing, the button hides them")
@@ -766,16 +769,16 @@ func TestChartsButtonAndLayout(t *testing.T) {
 	if len(cs) != 2 || cs[0].MinSize().Height != compactChartHeight || strings.Contains(all(), "Δ vs pace") {
 		t.Errorf("compact: %d charts\n%s", len(cs), all())
 	}
-	if u.Window.Canvas().Size() != windowSize(true, true) {
-		t.Errorf("compact size %v", u.Window.Canvas().Size())
+	if got := u.Window.Canvas().Size(); got.Width != compactWidth || got.Height != u.fitHeight() || got.Height >= windowSize(true, true).Height {
+		t.Errorf("compact size %v (first guess %v)", got, windowSize(true, true))
 	}
 	hide := findIconButton(u.Window.Content(), theme.VisibilityOffIcon().Name())
 	if hide == nil {
 		t.Fatal("the compact footer has an icon-only Charts button")
 	}
 	test.Tap(hide)
-	if u.ChartsOn() || len(charts(u.Window.Content())) != 0 || u.Window.Canvas().Size() != windowSize(true, false) {
-		t.Errorf("hidden again: on %v charts %d size %v", u.ChartsOn(), len(charts(u.Window.Content())), u.Window.Canvas().Size())
+	if got := u.Window.Canvas().Size(); u.ChartsOn() || len(charts(u.Window.Content())) != 0 || got.Width != compactWidth || got.Height != u.fitHeight() {
+		t.Errorf("hidden again: on %v charts %d size %v", u.ChartsOn(), len(charts(u.Window.Content())), got)
 	}
 	if findIconButton(u.Window.Content(), theme.VisibilityIcon().Name()) == nil {
 		t.Error("and the button offers to show them")
@@ -850,4 +853,140 @@ func TestOpenHistory(t *testing.T) {
 	}
 	// a read-only chart source satisfies the interface the controller uses
 	var _ Charter = r
+}
+
+func TestStretchLayout(t *testing.T) {
+	chart := canvas.NewRectangle(color.White)
+	chart.SetMinSize(fyne.NewSize(10, 30))
+	a, b := canvas.NewRectangle(color.White), canvas.NewRectangle(color.White)
+	a.SetMinSize(fyne.NewSize(10, 20))
+	b.SetMinSize(fyne.NewSize(40, 10))
+	l := newStretchLayout()
+	c := container.New(l, a, l.stretch(chart), b)
+	pad := theme.Padding()
+
+	if min := c.MinSize(); min.Width != 40 || min.Height != 60+2*pad {
+		t.Errorf("min size %v", min)
+	}
+	c.Resize(fyne.NewSize(100, 60+2*pad+50)) // 50 spare points
+	if a.Size() != fyne.NewSize(100, 20) || b.Size() != fyne.NewSize(100, 10) {
+		t.Errorf("the others keep their height: %v %v", a.Size(), b.Size())
+	}
+	if chart.Size() != fyne.NewSize(100, 80) || chart.Position().Y != 20+pad || b.Position().Y != 20+pad+80+pad {
+		t.Errorf("the chart takes the spare height: %v at %v, b at %v", chart.Size(), chart.Position(), b.Position())
+	}
+	c.Resize(fyne.NewSize(100, 10)) // too small: nothing shrinks below its minimum
+	if chart.Size().Height != 30 || a.Size().Height != 20 {
+		t.Errorf("minimums hold: %v %v", chart.Size(), a.Size())
+	}
+
+	// two charts share equally; hidden objects take no room
+	chart2 := canvas.NewRectangle(color.White)
+	chart2.SetMinSize(fyne.NewSize(10, 30))
+	hidden := canvas.NewRectangle(color.White)
+	hidden.SetMinSize(fyne.NewSize(10, 99))
+	hidden.Hide()
+	l2 := newStretchLayout()
+	c2 := container.New(l2, l2.stretch(chart), hidden, l2.stretch(chart2))
+	c2.Resize(fyne.NewSize(50, 60+pad+40))
+	if chart.Size().Height != 50 || chart2.Size().Height != 50 {
+		t.Errorf("shared equally: %v %v", chart.Size(), chart2.Size())
+	}
+
+	// nothing marked: the spacer takes it, as in a vertical box
+	spacer := layout.NewSpacer()
+	l3 := newStretchLayout()
+	c3 := container.New(l3, a, spacer, b)
+	c3.Resize(fyne.NewSize(60, 30+2*pad+70))
+	if spacer.Size().Height != 70 || b.Position().Y != 20+pad+70+pad {
+		t.Errorf("spacer %v, b at %v", spacer.Size(), b.Position())
+	}
+}
+
+func TestChartsGrowWithTheWindow(t *testing.T) {
+	a := test.NewTempApp(t)
+	u := NewUI(a, "test")
+	u.Start()
+	u.SetCharts(true)
+	for _, compact := range []bool{false, true} {
+		u.SetCompact(compact)
+		u.Show(chartView(t, someSeries()))
+		small := charts(u.Window.Content())
+		if len(small) != 2 {
+			t.Fatalf("%d charts", len(small))
+		}
+		before := [2]float32{small[0].Size().Height, small[1].Size().Height}
+		min := small[0].MinSize().Height
+		if before[0] < min || before[0] > min+0.5 {
+			t.Errorf("compact=%v: at the fitted size a chart is its minimum: %v vs %v", compact, before[0], min)
+		}
+		if sc := scrollIn(u.Window.Content()); sc.Content.Size().Height > sc.Size().Height+0.5 {
+			t.Errorf("compact=%v: at the fitted size nothing scrolls: content %v in %v", compact, sc.Content.Size().Height, sc.Size().Height)
+		}
+		fit := u.Window.Canvas().Size()
+		u.Window.Resize(fyne.NewSize(fit.Width, fit.Height+120))
+		after := charts(u.Window.Content())
+		if grown := after[0].Size().Height - before[0] + after[1].Size().Height - before[1]; grown < 119.5 || grown > 120.5 {
+			t.Errorf("compact=%v: a window 120 taller gives the charts %v more in all", compact, grown)
+		}
+		// the text and the bars did not grow
+		if f := findButton(u.Window.Content(), "Refresh now"); !compact && f == nil {
+			t.Error("the footer is still there")
+		}
+	}
+}
+
+func TestFitOnlyWhenTheUserHasNotResized(t *testing.T) {
+	a := test.NewTempApp(t)
+	u := NewUI(a, "test")
+	u.Start()
+	guess := u.Window.Canvas().Size()
+	if guess != windowSize(false, false) {
+		t.Fatalf("before any data the first guess stays: %v", guess)
+	}
+	u.Show(sampleView(t))
+	fitted := u.Window.Canvas().Size()
+	if fitted.Height != u.fitHeight() || fitted.Height >= guess.Height {
+		t.Fatalf("the first real view fits: %v", fitted)
+	}
+
+	// a window the user made bigger is left alone when only the number of rows changes
+	u.Window.Resize(fyne.NewSize(900, 700))
+	u.Show(BuildView(usage.Result{Data: fixture(t, "ultra-seven-day-only"), Age: 3}, nil, now, 5))
+	if got := u.Window.Canvas().Size(); got != fyne.NewSize(900, 700) {
+		t.Errorf("the user's size was overridden: %v", got)
+	}
+	// but switching the view is a request for the view's size
+	u.SetCompact(true)
+	if got := u.Window.Canvas().Size(); got.Width != compactWidth || got.Height != u.fitHeight() {
+		t.Errorf("switching to compact fits: %v", got)
+	}
+	// untouched, a change in the number of rows refits
+	b := NewUI(test.NewTempApp(t), "test")
+	b.Start()
+	b.Show(sampleView(t))
+	three := b.Window.Canvas().Size()
+	b.Show(BuildView(usage.Result{Data: fixture(t, "ultra-seven-day-only"), Age: 3}, nil, now, 5))
+	if got := b.Window.Canvas().Size(); got.Height >= three.Height || got.Height != b.fitHeight() {
+		t.Errorf("fewer rows, shorter window: %v then %v", three, got)
+	}
+	// a taller window than the screen allows scrolls instead
+	if u.fitHeight() > maxFitHeight {
+		t.Errorf("fit height %v", u.fitHeight())
+	}
+}
+
+// scrollIn is the scroll area of the window content.
+func scrollIn(o fyne.CanvasObject) *container.Scroll {
+	switch x := o.(type) {
+	case *container.Scroll:
+		return x
+	case *fyne.Container:
+		for _, c := range x.Objects {
+			if s := scrollIn(c); s != nil {
+				return s
+			}
+		}
+	}
+	return nil
 }

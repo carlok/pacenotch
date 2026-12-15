@@ -30,19 +30,27 @@ var QuitShortcut = &desktop.CustomShortcut{KeyName: fyne.KeyQ, Modifier: fyne.Ke
 func windowSize(compact, charts bool) fyne.Size {
 	switch {
 	case compact && charts:
-		return fyne.NewSize(480, 310)
+		return fyne.NewSize(compactWidth, 280)
 	case compact:
-		return fyne.NewSize(480, 230)
+		return fyne.NewSize(compactWidth, 200)
 	case charts:
-		return fyne.NewSize(640, 640)
+		return fyne.NewSize(fullWidth, 640)
 	}
-	return fyne.NewSize(640, 460)
+	return fyne.NewSize(fullWidth, 460)
 }
 
-// Heights of the delta charts, in points.
+// Smallest heights of the delta charts, in points; they grow when the window is taller.
 const (
-	chartHeight        = 56 // under a bar in the full view, with a caption below
-	compactChartHeight = 24
+	chartHeight        = 84 // under a bar in the full view, with a caption below
+	compactChartHeight = 40
+)
+
+// Window widths. The height follows the content (see fit); windowSize is the first guess
+// before there is any.
+const (
+	fullWidth    = 640
+	compactWidth = 480
+	maxFitHeight = 880 // taller than this and the window scrolls
 )
 
 // UI is the Fyne glue: it only turns Views and Settings into widgets, the tray menu and the
@@ -72,7 +80,13 @@ type UI struct {
 	loginErr    error          // the last failed change of the login item
 	update      update.Release // a newer release, when one is known
 	trayOn      bool           // the tray was created this session; fixed at startup
-	goos        string         // runtime.GOOS; a field so tests can try another system
+	chromeH     float32        // height of the header and the footer, with their padding
+	bodyH       float32        // height the rows need
+	fitSize     fyne.Size      // the size the window was last fitted to; zero before that
+	fitMode     [2]bool        // compact and charts when it was fitted
+	fitRows     int            // rows and charts when it was fitted
+	fitCharts   int
+	goos        string // runtime.GOOS; a field so tests can try another system
 }
 
 // SetUpdate shows (or, with an empty release, hides) the "update available" notice.
@@ -163,6 +177,7 @@ func (u *UI) Show(v View) {
 
 func (u *UI) render() {
 	u.Window.SetContent(u.content())
+	u.fitIfNeeded()
 	if desk, ok := u.App.(desktop.App); ok && u.trayOn {
 		desk.SetSystemTrayMenu(u.Menu())
 		desk.SetSystemTrayIcon(u.TrayResource())
@@ -178,9 +193,6 @@ func (u *UI) Update(change func(*Settings)) error {
 	}
 	if after.Theme != before.Theme {
 		u.applyTheme()
-	}
-	if after.Compact != before.Compact || after.ShowCharts != before.ShowCharts {
-		u.Window.Resize(u.size())
 	}
 	if after.ShowInDock != before.ShowInDock {
 		setDockVisible(u.DockOn())
@@ -206,6 +218,47 @@ func (u *UI) Compact() bool { return u.Settings.Effective().Compact }
 
 // SetCompact saves the compact choice, resizes the window to fit and redraws.
 func (u *UI) SetCompact(on bool) { u.Update(func(s *Settings) { s.Compact = on }) }
+
+// fitHeight is the window height that shows every row without scrolling: the rows, the
+// header and the footer, plus four paddings (the window's own on both edges, and the gaps
+// the border layout leaves above and below the rows).
+func (u *UI) fitHeight() float32 {
+	return min(u.chromeH+u.bodyH+4*theme.Padding(), maxFitHeight)
+}
+
+// fit sizes the window to its content: the width of the current view, and just the height
+// the rows need.
+func (u *UI) fit() {
+	w := float32(fullWidth)
+	if u.Compact() {
+		w = compactWidth
+	}
+	u.fitSize = fyne.NewSize(w, u.fitHeight())
+	u.Window.Resize(u.fitSize)
+}
+
+// fitIfNeeded fits the window when the view changed in a way that changes its content: always
+// when compact or the charts were switched, and when the number of rows or charts changed
+// unless the user has resized the window by hand since the last fit.
+func (u *UI) fitIfNeeded() {
+	if len(u.view.Rows) == 0 && u.view.Error == "" && !u.view.NoWindows {
+		return // still loading: keep the first guess instead of a jump when data arrives
+	}
+	rows, charts := len(u.view.Rows), 0
+	if u.ChartsOn() {
+		for _, r := range u.view.Rows {
+			if r.Row.Class != pace.Idle {
+				charts++
+			}
+		}
+	}
+	mode := [2]bool{u.Compact(), u.ChartsOn()}
+	untouched := u.fitSize == (fyne.Size{}) || u.Window.Canvas().Size() == u.fitSize
+	if mode != u.fitMode || ((rows != u.fitRows || charts != u.fitCharts) && untouched) {
+		u.fit()
+	}
+	u.fitMode, u.fitRows, u.fitCharts = mode, rows, charts
+}
 
 // size is the window size for the current view and chart setting.
 func (u *UI) size() fyne.Size { return windowSize(u.Compact(), u.ChartsOn()) }
@@ -320,7 +373,13 @@ func (u *UI) content() fyne.CanvasObject {
 	v := u.view
 	header := container.NewBorder(nil, nil, styled("pacenotch", th.Text, true), styled(v.Header, tone(v.HeaderTone, th), false))
 
-	body := container.NewVBox()
+	stack := newStretchLayout() // a vertical box whose spare height goes to the charts
+	body := container.New(stack)
+	rowGap := func() fyne.CanvasObject {
+		g := canvas.NewRectangle(color.Transparent)
+		g.SetMinSize(fyne.NewSize(1, 10))
+		return g
+	}
 	if v.Error != "" {
 		body.Add(styled(v.Error, tone(ToneWarn, th), false))
 	}
@@ -333,6 +392,7 @@ func (u *UI) content() fyne.CanvasObject {
 			body.Add(container.NewBorder(nil, nil, label, nil, styled(NoSessionCompact, th.Dim, false)))
 		} else {
 			body.Add(styled(NoSessionText, th.Dim, false))
+			body.Add(rowGap())
 			body.Add(layout.NewSpacer())
 		}
 	}
@@ -348,7 +408,7 @@ func (u *UI) content() fyne.CanvasObject {
 				gap := func(w float32) fyne.CanvasObject {
 					return container.NewGridWrap(fyne.NewSize(w, 1), canvas.NewRectangle(color.Transparent))
 				}
-				body.Add(container.NewBorder(nil, nil, gap(44), gap(124), Chart(s, r.Row, u.Settings.Effective().Band, th, compactChartHeight)))
+				body.Add(stack.stretch(container.NewBorder(nil, nil, gap(44), gap(124), Chart(s, r.Row, u.Settings.Effective().Band, th, compactChartHeight))))
 			}
 			continue
 		}
@@ -356,13 +416,14 @@ func (u *UI) content() fyne.CanvasObject {
 		body.Add(container.NewBorder(nil, nil, title, styled(r.Resets, th.Dim, false)))
 		body.Add(Bar(r.Row, th))
 		if s, ok := u.chart(r); ok {
-			body.Add(Chart(s, r.Row, u.Settings.Effective().Band, th, chartHeight))
+			body.Add(stack.stretch(Chart(s, r.Row, u.Settings.Effective().Band, th, chartHeight)))
 			body.Add(styled(r.ChartNote, th.Dim, false))
 		}
 		body.Add(styled(r.Budget, th.Dim, false))
 		if r.Projection != "" {
 			body.Add(styled(r.Projection, tone(r.ProjTone, th), false))
 		}
+		body.Add(rowGap())
 		body.Add(layout.NewSpacer())
 	}
 	if v.Extra != "" {
@@ -414,8 +475,11 @@ func (u *UI) content() fyne.CanvasObject {
 			widget.NewButtonWithIcon("", theme.InfoIcon(), u.ShowAbout),
 			widget.NewButtonWithIcon("", theme.CancelIcon(), quit))
 	}
-	return container.NewBorder(container.NewPadded(header), container.NewPadded(footer), nil, nil,
-		container.NewVScroll(container.NewPadded(body)))
+	top, bottom, rows := container.NewPadded(header), container.NewPadded(footer), container.NewPadded(body)
+	// what the window needs to show everything without scrolling (see fitHeight)
+	u.chromeH = top.MinSize().Height + bottom.MinSize().Height
+	u.bodyH = rows.MinSize().Height
+	return container.NewBorder(top, bottom, nil, nil, container.NewVScroll(rows))
 }
 
 // chart is the delta series of a row when the charts are on and the window is active.
