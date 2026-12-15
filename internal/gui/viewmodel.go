@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/carlok/pacenotch/internal/history"
 	"github.com/carlok/pacenotch/internal/pace"
 	"github.com/carlok/pacenotch/internal/tui"
 	"github.com/carlok/pacenotch/internal/usage"
@@ -36,6 +37,7 @@ type RowView struct {
 	Projection string // "at this rate: limit in 1d 17h, 20h 4m before reset"
 	ProjTone   Tone
 	Menu       string // tray menu line: "7d  72% / pace 63%  ▲ slow down  · resets 2d 13h"
+	ChartNote  string // under the chart: "Δ vs pace: now +9, peak +14, low -17"
 }
 
 // View is everything the window and the tray show for one moment.
@@ -49,6 +51,7 @@ type View struct {
 	NoWindows   bool
 	NoSession   bool // windows exist but no 5-hour one: Ultra accounts have none
 	Rows        []RowView
+	Charts      map[string]history.Series // the delta chart of each active window, by key
 	Extra       string
 	Warn        string
 	WeeklyAhead bool
@@ -110,6 +113,25 @@ func BuildView(res usage.Result, loadErr error, now time.Time, band float64) Vie
 		v.Rows = append(v.Rows, rowView(r))
 	}
 	return v
+}
+
+// Charter yields the delta series of a window; *history.Recorder is one.
+type Charter interface {
+	Series(key string, window, now int64, live float64) history.Series
+}
+
+// AttachCharts adds the delta chart of every active window. An idle window has no pace to
+// compare with, so it gets none.
+func (v *View) AttachCharts(c Charter, now time.Time) {
+	v.Charts = map[string]history.Series{}
+	for i, r := range v.Rows {
+		if r.Row.Class == pace.Idle {
+			continue
+		}
+		s := c.Series(r.Row.Key, r.Row.Window, now.Unix(), float64(r.Row.UsedBP)/100)
+		v.Charts[r.Row.Key] = s
+		v.Rows[i].ChartNote = history.Describe(s, r.Row.Delta)
+	}
 }
 
 func hasKey(rows []pace.Row, key string) bool {

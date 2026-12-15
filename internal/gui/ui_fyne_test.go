@@ -18,6 +18,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/carlok/pacenotch/internal/history"
 	"github.com/carlok/pacenotch/internal/update"
 	"github.com/carlok/pacenotch/internal/usage"
 )
@@ -456,7 +457,7 @@ func TestCompactWindow(t *testing.T) {
 	if strings.Contains(all, "budget") || strings.Contains(all, "resets in") {
 		t.Errorf("compact window must not show the detail lines:\n%s", all)
 	}
-	if !a.Preferences().Bool(PrefCompact) || u.Window.Canvas().Size().Width > windowSize(false).Width {
+	if !a.Preferences().Bool(PrefCompact) || u.Window.Canvas().Size().Width > windowSize(false, false).Width {
 		t.Error("the choice is saved and the window shrinks")
 	}
 	for _, it := range u.Menu().Items {
@@ -685,4 +686,168 @@ func TestNotifyWhenWeeklyGoesAhead(t *testing.T) {
 	test.AssertNotificationSent(t, nil, func() {
 		u.Show(sampleView(t))
 	})
+}
+
+// charts collects the delta charts in an object tree: the rasters as tall as a chart.
+func charts(o fyne.CanvasObject) []*canvas.Raster {
+	switch x := o.(type) {
+	case *canvas.Raster:
+		if h := x.MinSize().Height; h == chartHeight || h == compactChartHeight {
+			return []*canvas.Raster{x}
+		}
+	case *container.Scroll:
+		return charts(x.Content)
+	case *fyne.Container:
+		var out []*canvas.Raster
+		for _, c := range x.Objects {
+			out = append(out, charts(c)...)
+		}
+		return out
+	}
+	return nil
+}
+
+// chartView is the sample view with a chart source attached: every window has history.
+func chartView(t *testing.T, series history.Series) View {
+	v := sampleView(t)
+	v.AttachCharts(&fakeCharter{series: series}, now)
+	return v
+}
+
+func someSeries() history.Series {
+	return history.Series{Start: testNow - 9000, End: testNow + 9000, Peak: 14, Low: -6, Points: []history.Point{
+		{T: testNow - 9000, Delta: 0}, {T: testNow - 4000, Delta: -6}, {T: testNow, Delta: 14},
+	}}
+}
+
+func TestChartsButtonAndLayout(t *testing.T) {
+	a := test.NewTempApp(t)
+	u := NewUI(a, "test")
+	u.Start()
+	u.Show(chartView(t, someSeries()))
+	all := func() string { return strings.Join(texts(u.Window.Content()), "\n") }
+
+	// hidden until asked for: the window is as it was, plus the button
+	if u.ChartsOn() || len(charts(u.Window.Content())) != 0 || strings.Contains(all(), "Δ vs pace") {
+		t.Fatalf("charts are off by default:\n%s", all())
+	}
+	if u.Window.Canvas().Size() != windowSize(false, false) {
+		t.Errorf("size %v", u.Window.Canvas().Size())
+	}
+	btn := findButton(u.Window.Content(), "Charts")
+	if btn == nil || btn.Icon.Name() != theme.VisibilityIcon().Name() {
+		t.Fatalf("the footer needs a Charts button with an eye: %v", btn)
+	}
+
+	test.Tap(btn)
+	if !u.ChartsOn() || !a.Preferences().Bool(PrefShowCharts) {
+		t.Fatal("the choice is saved")
+	}
+	// one chart under each active bar (5h and 7d, not the idle Sonnet window), each with its note
+	if n := len(charts(u.Window.Content())); n != 2 {
+		t.Fatalf("%d charts", n)
+	}
+	if !strings.Contains(all(), "Δ vs pace: now -17, peak +14, low -6") {
+		t.Errorf("the 5h caption:\n%s", all())
+	}
+	if !strings.Contains(all(), "now +9, peak +14, low -6") {
+		t.Errorf("the 7d caption shows the delta beside its bar (+9):\n%s", all())
+	}
+	if u.Window.Canvas().Size() != windowSize(false, true) || windowSize(false, true).Height <= windowSize(false, false).Height {
+		t.Errorf("the window grows: %v", u.Window.Canvas().Size())
+	}
+	if on := findButton(u.Window.Content(), "Charts"); on == nil || on.Icon.Name() != theme.VisibilityOffIcon().Name() {
+		t.Error("with the charts showing, the button hides them")
+	}
+
+	// the same in the compact view: a thin strip under each bar, no caption
+	u.SetCompact(true)
+	cs := charts(u.Window.Content())
+	if len(cs) != 2 || cs[0].MinSize().Height != compactChartHeight || strings.Contains(all(), "Δ vs pace") {
+		t.Errorf("compact: %d charts\n%s", len(cs), all())
+	}
+	if u.Window.Canvas().Size() != windowSize(true, true) {
+		t.Errorf("compact size %v", u.Window.Canvas().Size())
+	}
+	hide := findIconButton(u.Window.Content(), theme.VisibilityOffIcon().Name())
+	if hide == nil {
+		t.Fatal("the compact footer has an icon-only Charts button")
+	}
+	test.Tap(hide)
+	if u.ChartsOn() || len(charts(u.Window.Content())) != 0 || u.Window.Canvas().Size() != windowSize(true, false) {
+		t.Errorf("hidden again: on %v charts %d size %v", u.ChartsOn(), len(charts(u.Window.Content())), u.Window.Canvas().Size())
+	}
+	if findIconButton(u.Window.Content(), theme.VisibilityIcon().Name()) == nil {
+		t.Error("and the button offers to show them")
+	}
+}
+
+func TestChartsWithoutHistoryAndIdleRows(t *testing.T) {
+	a := test.NewTempApp(t)
+	u := NewUI(a, "test")
+	u.Start()
+	u.SetCharts(true)
+	// no history yet: the chart is there (zero line and band) and says history starts now
+	u.Show(chartView(t, history.Series{}))
+	all := strings.Join(texts(u.Window.Content()), "\n")
+	if len(charts(u.Window.Content())) != 2 || strings.Count(all, "history starts now") != 2 {
+		t.Errorf("%d charts\n%s", len(charts(u.Window.Content())), all)
+	}
+	// a view with no chart source at all (a --from session) still lays out
+	u.Show(sampleView(t))
+	if len(charts(u.Window.Content())) != 2 {
+		t.Errorf("%d charts", len(charts(u.Window.Content())))
+	}
+	// Ultra: no 5h window, so one chart
+	ultra := BuildView(usage.Result{Data: fixture(t, "ultra-seven-day-only"), Age: 3}, nil, now, 5)
+	ultra.AttachCharts(&fakeCharter{series: someSeries()}, now)
+	u.Show(ultra)
+	if n := len(charts(u.Window.Content())); n != 1 {
+		t.Errorf("%d charts without a 5h window", n)
+	}
+}
+
+func TestChartsTrayMenuAndSettings(t *testing.T) {
+	a := test.NewTempApp(t)
+	u := NewUI(a, "test")
+	u.Start()
+	u.Show(chartView(t, someSeries()))
+	item := func() *fyne.MenuItem {
+		for _, it := range u.Menu().Items {
+			if it.Label == "Show charts" {
+				return it
+			}
+		}
+		t.Fatal("the tray menu needs a Show charts item")
+		return nil
+	}
+	if item().Checked {
+		t.Fatal("unchecked while hidden")
+	}
+	item().Action()
+	if !u.ChartsOn() || !item().Checked || len(charts(u.Window.Content())) != 2 {
+		t.Error("the menu item shows the charts and is then checked")
+	}
+
+	u.ShowSettings()
+	row := formWidget(u.settingsWin.Content(), LabelCharts).(*widget.Check)
+	if !row.Checked || !strings.Contains(strings.Join(texts(u.settingsWin.Content()), "\n"), "the history builds up while pacenotch runs") {
+		t.Fatalf("the Settings row: checked %v", row.Checked)
+	}
+	test.Tap(row)
+	if u.ChartsOn() || a.Preferences().Bool(PrefShowCharts) || len(charts(u.Window.Content())) != 0 || item().Checked {
+		t.Error("turning it off in Settings hides them everywhere")
+	}
+}
+
+func TestOpenHistory(t *testing.T) {
+	clock := func() time.Time { return now }
+	// a session without a saved history (--from, or no cache folder) records nothing to disk
+	r := openHistory(false, clock)
+	r.Observe(usage.Result{Data: fixture(t, "api-sample"), Age: 5}, now)
+	if r.Len() != 2 {
+		t.Errorf("an unsaved history still serves the charts of this session: %d", r.Len())
+	}
+	// a read-only chart source satisfies the interface the controller uses
+	var _ Charter = r
 }

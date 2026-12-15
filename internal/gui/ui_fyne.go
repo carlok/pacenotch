@@ -17,6 +17,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/carlok/pacenotch/internal/history"
 	"github.com/carlok/pacenotch/internal/pace"
 	"github.com/carlok/pacenotch/internal/update"
 )
@@ -24,13 +25,25 @@ import (
 // QuitShortcut is Cmd-Q on macOS and Ctrl-Q elsewhere.
 var QuitShortcut = &desktop.CustomShortcut{KeyName: fyne.KeyQ, Modifier: fyne.KeyModifierShortcutDefault}
 
-// windowSize is the window size for the full and the compact view.
-func windowSize(compact bool) fyne.Size {
-	if compact {
-		return fyne.NewSize(460, 230)
+// windowSize is the window size for the full and the compact view, taller when the delta
+// charts show under the bars (the window scrolls if there are more rows than that).
+func windowSize(compact, charts bool) fyne.Size {
+	switch {
+	case compact && charts:
+		return fyne.NewSize(480, 310)
+	case compact:
+		return fyne.NewSize(480, 230)
+	case charts:
+		return fyne.NewSize(640, 640)
 	}
-	return fyne.NewSize(600, 460)
+	return fyne.NewSize(640, 460)
 }
+
+// Heights of the delta charts, in points.
+const (
+	chartHeight        = 56 // under a bar in the full view, with a caption below
+	compactChartHeight = 24
+)
 
 // UI is the Fyne glue: it only turns Views and Settings into widgets, the tray menu and the
 // tray icon.
@@ -99,7 +112,7 @@ func NewUI(a fyne.App, version string) *UI {
 	u.applyTheme()
 	u.Window = a.NewWindow("pacenotch")
 	u.Window.SetCloseIntercept(u.closeWindow)
-	u.Window.Resize(windowSize(u.Compact()))
+	u.Window.Resize(u.size())
 	// Cmd-Q on macOS, Ctrl-Q elsewhere: quits even when the menu bar icon is hidden
 	u.Window.Canvas().AddShortcut(QuitShortcut, func(fyne.Shortcut) { u.Quit() })
 	if runtime.GOOS == "darwin" {
@@ -127,7 +140,7 @@ func (u *UI) ApplyOverrides(o Overrides) {
 	u.Settings = NewSettingsModel(u.App.Preferences(), o)
 	u.trayOn = u.Settings.Effective().ShowTray
 	u.applyTheme()
-	u.Window.Resize(windowSize(u.Compact()))
+	u.Window.Resize(u.size())
 }
 
 // Start builds the tray and shows the window.
@@ -166,8 +179,8 @@ func (u *UI) Update(change func(*Settings)) error {
 	if after.Theme != before.Theme {
 		u.applyTheme()
 	}
-	if after.Compact != before.Compact {
-		u.Window.Resize(windowSize(after.Compact))
+	if after.Compact != before.Compact || after.ShowCharts != before.ShowCharts {
+		u.Window.Resize(u.size())
 	}
 	if after.ShowInDock != before.ShowInDock {
 		setDockVisible(u.DockOn())
@@ -193,6 +206,15 @@ func (u *UI) Compact() bool { return u.Settings.Effective().Compact }
 
 // SetCompact saves the compact choice, resizes the window to fit and redraws.
 func (u *UI) SetCompact(on bool) { u.Update(func(s *Settings) { s.Compact = on }) }
+
+// size is the window size for the current view and chart setting.
+func (u *UI) size() fyne.Size { return windowSize(u.Compact(), u.ChartsOn()) }
+
+// ChartsOn reports whether the delta charts show under the bars.
+func (u *UI) ChartsOn() bool { return u.Settings.Effective().ShowCharts }
+
+// SetCharts shows or hides the delta charts and remembers the choice.
+func (u *UI) SetCharts(on bool) { u.Update(func(s *Settings) { s.ShowCharts = on }) }
 
 // ShowInDock reports whether pacenotch shows in the Dock and Cmd-Tab (macOS).
 func (u *UI) ShowInDock() bool { return u.Settings.Effective().ShowInDock }
@@ -266,12 +288,14 @@ func (u *UI) Menu() *fyne.Menu {
 	}
 	compact := fyne.NewMenuItem("Compact window", func() { u.SetCompact(!u.Compact()) })
 	compact.Checked = u.Compact()
+	charts := fyne.NewMenuItem("Show charts", func() { u.SetCharts(!u.ChartsOn()) })
+	charts.Checked = u.ChartsOn()
 	quit := fyne.NewMenuItem("Quit", u.App.Quit)
 	quit.IsQuit = true
 	items = append(items, fyne.NewMenuItemSeparator(),
 		fyne.NewMenuItem("Open window", u.ShowWindow),
 		fyne.NewMenuItem("Refresh now", u.refresh),
-		compact,
+		compact, charts,
 		fyne.NewMenuItem("Settings…", u.ShowSettings),
 		fyne.NewMenuItem("About pacenotch", u.ShowAbout),
 		fyne.NewMenuItemSeparator(), quit)
@@ -319,11 +343,22 @@ func (u *UI) content() fyne.CanvasObject {
 			tail := styled(r.Compact, th.Fill[r.Row.Class], false)
 			tail.Alignment = fyne.TextAlignTrailing
 			body.Add(container.NewBorder(nil, nil, label, container.NewGridWrap(fyne.NewSize(124, 22), tail), Bar(r.Row, th)))
+			if s, ok := u.chart(r); ok {
+				// the same fixed columns, so the chart is exactly as wide as the bar above it
+				gap := func(w float32) fyne.CanvasObject {
+					return container.NewGridWrap(fyne.NewSize(w, 1), canvas.NewRectangle(color.Transparent))
+				}
+				body.Add(container.NewBorder(nil, nil, gap(44), gap(124), Chart(s, r.Row, u.Settings.Effective().Band, th, compactChartHeight)))
+			}
 			continue
 		}
 		title := container.NewHBox(styled(r.Title, th.Text, true), styled(r.Status, th.Fill[r.Row.Class], false))
 		body.Add(container.NewBorder(nil, nil, title, styled(r.Resets, th.Dim, false)))
 		body.Add(Bar(r.Row, th))
+		if s, ok := u.chart(r); ok {
+			body.Add(Chart(s, r.Row, u.Settings.Effective().Band, th, chartHeight))
+			body.Add(styled(r.ChartNote, th.Dim, false))
+		}
 		body.Add(styled(r.Budget, th.Dim, false))
 		if r.Projection != "" {
 			body.Add(styled(r.Projection, tone(r.ProjTone, th), false))
@@ -357,9 +392,16 @@ func (u *UI) content() fyne.CanvasObject {
 	compact.SetChecked(u.Compact())
 	compact.OnChanged = u.SetCompact
 	quit := func() { u.Quit() }
+	// the Charts button shows an eye to show them, a crossed-out eye to hide them
+	chartsIcon, chartsText := theme.VisibilityIcon(), "Charts"
+	if u.ChartsOn() {
+		chartsIcon = theme.VisibilityOffIcon()
+	}
+	toggleCharts := func() { u.SetCharts(!u.ChartsOn()) }
 	footer := container.NewHBox(
 		widget.NewButtonWithIcon("Refresh now", theme.ViewRefreshIcon(), u.refresh),
 		layout.NewSpacer(), compact,
+		widget.NewButtonWithIcon(chartsText, chartsIcon, toggleCharts),
 		widget.NewButtonWithIcon("Settings", theme.SettingsIcon(), u.ShowSettings),
 		widget.NewButtonWithIcon("About", theme.InfoIcon(), u.ShowAbout),
 		widget.NewButtonWithIcon("Quit", theme.CancelIcon(), quit))
@@ -367,12 +409,32 @@ func (u *UI) content() fyne.CanvasObject {
 		footer = container.NewHBox(
 			widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), u.refresh),
 			layout.NewSpacer(), compact,
+			widget.NewButtonWithIcon("", chartsIcon, toggleCharts),
 			widget.NewButtonWithIcon("", theme.SettingsIcon(), u.ShowSettings),
 			widget.NewButtonWithIcon("", theme.InfoIcon(), u.ShowAbout),
 			widget.NewButtonWithIcon("", theme.CancelIcon(), quit))
 	}
 	return container.NewBorder(container.NewPadded(header), container.NewPadded(footer), nil, nil,
 		container.NewVScroll(container.NewPadded(body)))
+}
+
+// chart is the delta series of a row when the charts are on and the window is active.
+func (u *UI) chart(r RowView) (history.Series, bool) {
+	if !u.ChartsOn() || r.Row.Class == pace.Idle {
+		return history.Series{}, false
+	}
+	return u.view.Charts[r.Row.Key], true
+}
+
+// Chart is the delta chart of a window, as wide as the bar above it.
+func Chart(s history.Series, row pace.Row, band float64, th BarTheme, height float32) *canvas.Raster {
+	r := canvas.NewRaster(func(w, h int) image.Image {
+		img := image.NewNRGBA(image.Rect(0, 0, w, h))
+		DrawChart(img, img.Bounds(), s, row, band, th)
+		return img
+	})
+	r.SetMinSize(fyne.NewSize(160, height))
+	return r
 }
 
 // Bar is a horizontal bar with its vertical pace notch that stretches with its container.

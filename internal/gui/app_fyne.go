@@ -15,6 +15,7 @@ import (
 
 	"github.com/carlok/pacenotch/internal/autostart"
 	"github.com/carlok/pacenotch/internal/claudecli"
+	"github.com/carlok/pacenotch/internal/history"
 	"github.com/carlok/pacenotch/internal/instance"
 	"github.com/carlok/pacenotch/internal/serve"
 	"github.com/carlok/pacenotch/internal/tui"
@@ -96,7 +97,16 @@ func Main(ctx context.Context, args []string, version string, stdout, stderr io.
 	}
 	setRefresh(settings.RefreshToken)
 	latest := &serve.Latest{}
-	ctrl := &Controller{Load: loader.Load, Now: now, Band: settings.Band, Publish: ui.Publish, Record: latest.Set}
+	hist := openHistory(opts.From == "", now)
+	ctrl := &Controller{
+		Load: loader.Load, Now: now, Band: settings.Band, Publish: ui.Publish, Charts: hist,
+		Record: func(res usage.Result, err error, at time.Time) {
+			latest.Set(res, err, at)
+			if err == nil {
+				hist.Observe(res, at) // always, so the charts have data the day they are turned on
+			}
+		},
+	}
 	// the local JSON port answers from the last load, so a request never causes a fetch
 	ports := &PortSwitch{Start: func(port int) (io.Closer, error) {
 		server, err := serve.Start(port, func() ([]byte, bool) { return latest.Report(now(), ctrl.CurrentBand(), version) })
@@ -159,4 +169,15 @@ func Main(ctx context.Context, args []string, version string, stdout, stderr io.
 	ui.Start()
 	a.Run()
 	return 0
+}
+
+// openHistory loads the recorded history, or starts an empty one that is not saved: for a
+// session reading --from, or when there is no cache folder.
+func openHistory(onDisk bool, now func() time.Time) *history.Recorder {
+	if onDisk {
+		if path, err := history.DefaultPath(); err == nil {
+			return history.Open(history.OnDisk(path), now().Unix())
+		}
+	}
+	return history.Open(history.Files{}, now().Unix())
 }

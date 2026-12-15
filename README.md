@@ -61,6 +61,14 @@ The compact window, one line per window:
 <img src="docs/settings-dark.png" width="42%" alt="pacenotch settings window">
 </p>
 
+The delta charts under the bars (Charts button, tray menu or Settings), in the full and
+the compact window; the white line under each bar's notch is "now":
+
+<p>
+<img src="docs/window-charts-dark.png" width="49%" alt="pacenotch window with delta charts, dark">
+<img src="docs/window-charts-compact-light.png" width="42%" alt="pacenotch compact window with delta charts, light">
+</p>
+
 The tray icon, scaled up 4×: 5-hour bar on top, 7-day below, each with its notch. It is
 2:1 in the macOS menu bar and square on Windows and Linux; the orange badge means stale
 data or a sign-in problem.
@@ -188,6 +196,18 @@ line script without another API call.
   *Check for a newer release once a day* (on by default for new installs), the
   [local JSON port](#the-local-port) (off by default) and *Show the icon in the menu bar or
   tray*.
+- **Delta charts** (the *Charts* button in the window, *Show charts* in the tray menu, or
+  Settings; hidden until you turn them on, and also in the compact window): under each
+  active bar, how far ahead of or behind the even pace you have been over the current
+  window. It is the bar's difference between used and pace, drawn over time: the line in
+  the middle is the pace, the faint stripe is the on-pace band, and the area goes up (ahead,
+  red) or down (under, green) from it, yellow while within the band. It spans the window
+  from its start to its reset, so the white "now" line sits right under the bar's notch,
+  and the last point is the number beside the bar. It starts over at each reset. The usage
+  endpoint only ever gives the current numbers, so the charts show what pacenotch saw
+  while it ran: the history starts the first time you run this version and builds up. It
+  is kept in `history.jsonl` next to the usage cache, as window percentages and reset times
+  only (about 8 days of it, at most one sample every 4 minutes per window).
 - **Update notice:** with the update check on, pacenotch asks GitHub's latest-release API at
   most once a day. When a newer release exists, "Update available" appears in the tray menu
   the main window and the About window; the main action opens the GUI download for your platform when GitHub
@@ -387,6 +407,10 @@ up as boxes or question marks in an old console, use `pacenotch --ascii`.
   (`~/Library/Caches` on macOS, `~/.cache` on Linux, `%LocalAppData%` on Windows). When a
   fetch fails, the cached data is shown marked **STALE** with its age and the reason.
   After HTTP 429, watch mode and the GUI back off from 5 up to 30 minutes.
+- **History.** `history.jsonl` beside it holds one line per window per fetch (when,
+  which window, the used percent, the reset time) for the charts, 8 days at most. It is
+  written by the GUI app and `pacenotch serve`, never by a one-off terminal run, and only
+  readable by you. It never holds the token or any other part of the response.
 - **Local port.** Off by default. When on, it listens on `127.0.0.1` only, has no key and
   never serves the token; see [The local port](#the-local-port) for who can read it.
 - **Math.** For a window of length W with `left` seconds to the reset:

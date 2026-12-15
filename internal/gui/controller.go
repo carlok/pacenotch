@@ -17,6 +17,8 @@ type Controller struct {
 	Publish func(View) // called after every refresh or redraw, from the calling goroutine
 	// Record, when set, gets every load result and when it was made (for the local port).
 	Record func(usage.Result, error, time.Time)
+	// Charts, when set, supplies the history charts shown under the bars.
+	Charts Charter
 
 	mu   sync.Mutex
 	res  usage.Result
@@ -43,6 +45,9 @@ func (c *Controller) Redraw() View {
 	v := Loading
 	if c.have {
 		v = BuildView(c.res, c.err, c.Now(), c.Band)
+		if c.Charts != nil {
+			v.AttachCharts(c.Charts, c.Now())
+		}
 	}
 	c.mu.Unlock()
 	c.Publish(v)

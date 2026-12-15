@@ -10,4 +10,5 @@ internal/autostart           90  ^internal/autostart/
 internal/update              90  ^internal/update/
 internal/report              90  ^internal/report/
 internal/serve               90  ^internal/serve/
+internal/history             90  ^internal/history/
 module(unit+e2e)             85  .

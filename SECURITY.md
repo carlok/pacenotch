@@ -20,6 +20,9 @@ new release; older versions aren't patched.
   never prints or logs it: the tests check output, errors and files for a canary token.
 - **Expired token.** If you allow it (the default in the app, `--refresh-token` in the
   terminal), it runs a tiny `claude -p` request so Claude Code refreshes its own token.
+- **History file.** For the delta charts the app keeps `history.jsonl` in its cache folder:
+  window percentages and reset times, 8 days at most, readable only by you. Nothing else
+  from the response is stored there.
 - **Network.** The usage endpoint, and, once a day when the update check is on, GitHub's
   latest-release API. Nothing is downloaded or installed automatically.
 - **The local port** is **off by default**. When you turn it on, it listens on `127.0.0.1`
