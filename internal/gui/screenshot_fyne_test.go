@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,8 +15,41 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
 
+	"github.com/carlok/pacenotch/internal/history"
+	"github.com/carlok/pacenotch/internal/pace"
 	"github.com/carlok/pacenotch/internal/usage"
 )
+
+// sampleCharter turns samples into the series a Charter returns.
+type sampleCharter []history.Sample
+
+func (c sampleCharter) Series(key string, window, now int64, live float64) history.Series {
+	return history.Build(c, key, window, now, live)
+}
+
+// syntheticHistory is a made-up but plausible history for the screenshots: for each active
+// window, used climbs along a convex curve (a slow start, a busy stretch) to the number the
+// bar shows now, sampled every few minutes.
+func syntheticHistory(v View, at int64) sampleCharter {
+	var out sampleCharter
+	for _, r := range v.Rows {
+		row := r.Row
+		if row.Class == pace.Idle {
+			continue
+		}
+		reset := at + row.Left
+		start := reset - row.Window
+		step := row.Window / 120
+		elapsed := at - start
+		final := float64(row.UsedBP) / 100
+		for t := start + step; t < at; t += step {
+			x := float64(t-start) / float64(elapsed)
+			wobble := 1 + 0.12*math.Sin(11*x)*(1-x) // a little unevenness, gone by "now"
+			out = append(out, history.Sample{T: t, Key: row.Key, Used: final * math.Pow(x, 1.6) * wobble, Reset: reset})
+		}
+	}
+	return out
+}
 
 // TestScreenshots renders the README images with Fyne's software painter:
 //
@@ -47,10 +81,22 @@ func TestScreenshots(t *testing.T) {
 			a.Settings().SetTheme(forcedVariant{theme.DefaultTheme(), theme.VariantLight})
 		}
 		u.Show(v)
-		capture(t, u.Window, fyne.NewSize(620, 400), filepath.Join(dir, "window-"+name+".png"))
+		capture(t, u.Window, windowSize(false, false), filepath.Join(dir, "window-"+name+".png"))
 		u.SetCompact(true)
-		capture(t, u.Window, windowSize(true), filepath.Join(dir, "window-compact-"+name+".png"))
+		capture(t, u.Window, windowSize(true, false), filepath.Join(dir, "window-compact-"+name+".png"))
 		u.SetCompact(false)
+
+		// the delta charts, full and compact
+		withCharts := v
+		withCharts.AttachCharts(syntheticHistory(v, now.Unix()), now)
+		u.SetCharts(true)
+		u.Show(withCharts)
+		capture(t, u.Window, fyne.NewSize(640, 780), filepath.Join(dir, "window-charts-"+name+".png"))
+		u.SetCompact(true)
+		capture(t, u.Window, windowSize(true, true), filepath.Join(dir, "window-charts-compact-"+name+".png"))
+		u.SetCompact(false)
+		u.SetCharts(false)
+		u.Show(v)
 		if name == "dark" { // an Ultra account: a 7d window and no 5h one
 			u.Show(ultra)
 			capture(t, u.Window, fyne.NewSize(620, 300), filepath.Join(dir, "window-ultra-"+name+".png"))
@@ -59,7 +105,7 @@ func TestScreenshots(t *testing.T) {
 		u.ShowAbout()
 		capture(t, u.about, fyne.NewSize(480, 450), filepath.Join(dir, "about-"+name+".png"))
 		u.ShowSettings()
-		capture(t, u.settingsWin, fyne.NewSize(520, 760), filepath.Join(dir, "settings-"+name+".png"))
+		capture(t, u.settingsWin, fyne.NewSize(520, 820), filepath.Join(dir, "settings-"+name+".png"))
 
 		dark := name == "dark"
 		menubar := rgb(0xF2F2F2)

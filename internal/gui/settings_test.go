@@ -161,6 +161,23 @@ func TestShowTraySetting(t *testing.T) {
 	}
 }
 
+func TestShowChartsSetting(t *testing.T) {
+	if DefaultSettings().ShowCharts || LoadSettings(mapStore{}).ShowCharts {
+		t.Error("the charts are hidden until the user asks for them")
+	}
+	st := mapStore{}
+	m := NewSettingsModel(st, Overrides{})
+	if _, after, err := m.Update(func(s *Settings) { s.ShowCharts = true }); err != nil || !after.ShowCharts || st[PrefShowCharts] != true {
+		t.Fatalf("turning them on is saved: %+v %v %v", after, err, st)
+	}
+	if !LoadSettings(st).ShowCharts || !NewSettingsModel(st, Overrides{}).Effective().ShowCharts {
+		t.Error("and remembered")
+	}
+	if _, after, _ := m.Update(func(s *Settings) { s.ShowCharts = false }); after.ShowCharts || st[PrefShowCharts] != false {
+		t.Errorf("turning them off: %+v", after)
+	}
+}
+
 func TestWith(t *testing.T) {
 	b, ttl := 2.0, 120
 	s := DefaultSettings().With(Overrides{Band: &b, TTL: &ttl, Compact: true})

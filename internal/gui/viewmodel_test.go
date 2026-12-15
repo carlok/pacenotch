@@ -2,12 +2,15 @@ package gui
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/carlok/pacenotch/internal/history"
 	"github.com/carlok/pacenotch/internal/pace"
 	"github.com/carlok/pacenotch/internal/usage"
 )
@@ -175,5 +178,54 @@ func TestParseArgs(t *testing.T) {
 		if _, _, err := ParseArgs(args); err == nil {
 			t.Errorf("%v must be an error", args)
 		}
+	}
+}
+
+type fakeCharter struct {
+	calls  []string
+	series history.Series
+}
+
+func (f *fakeCharter) Series(key string, window, now int64, live float64) history.Series {
+	f.calls = append(f.calls, fmt.Sprintf("%s window=%d now=%d live=%.2f", key, window, now, live))
+	return f.series
+}
+
+func TestAttachCharts(t *testing.T) {
+	v := BuildView(usage.Result{Data: fixture(t, "api-sample"), Age: 12}, nil, now, 5)
+	f := &fakeCharter{}
+	v.AttachCharts(f, now)
+	if len(v.Charts) != 2 || len(f.calls) != 2 {
+		t.Fatalf("an idle window gets no chart: %v %v", v.Charts, f.calls)
+	}
+	if _, idle := v.Charts["seven_day_sonnet"]; idle {
+		t.Error("the idle Sonnet window must not have a chart")
+	}
+	want := []string{
+		fmt.Sprintf("five_hour window=18000 now=%d live=33.00", testNow),
+		fmt.Sprintf("seven_day window=604800 now=%d live=72.00", testNow),
+	}
+	if !slices.Equal(f.calls, want) {
+		t.Errorf("calls\n got %q\nwant %q", f.calls, want)
+	}
+	for _, r := range v.Rows[:2] {
+		if !strings.Contains(r.ChartNote, "history starts now") {
+			t.Errorf("%s: note %q", r.Short, r.ChartNote)
+		}
+	}
+	if v.Rows[2].ChartNote != "" {
+		t.Errorf("idle row note %q", v.Rows[2].ChartNote)
+	}
+
+	f.series = history.Series{Start: 1, End: 2, Peak: 12.4, Low: -3, Points: []history.Point{{T: 1, Delta: 1}, {T: 2, Delta: 2}}}
+	v.AttachCharts(f, now)
+	if got := v.Rows[1].ChartNote; got != "Δ vs pace: now +9, peak +12, low -3" {
+		t.Errorf("the note shows the delta beside the bar (+9): %q", got)
+	}
+	// no windows at all: an empty, non-nil map
+	empty := BuildView(usage.Result{Data: []byte("{}"), Age: 1}, nil, now, 5)
+	empty.AttachCharts(f, now)
+	if empty.Charts == nil || len(empty.Charts) != 0 {
+		t.Errorf("%v", empty.Charts)
 	}
 }

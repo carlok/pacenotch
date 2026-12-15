@@ -139,3 +139,21 @@ func TestControllerRecords(t *testing.T) {
 		t.Errorf("band %v", c.CurrentBand())
 	}
 }
+
+func TestControllerAttachesCharts(t *testing.T) {
+	c, _, _, rec := newController(t, fixture(t, "api-sample"))
+	c.Refresh(context.Background(), false)
+	if v := rec.views[len(rec.views)-1]; v.Charts != nil {
+		t.Errorf("no chart source, no charts: %v", v.Charts)
+	}
+	f := &fakeCharter{}
+	c.Charts = f
+	c.Redraw()
+	if v := rec.views[len(rec.views)-1]; len(v.Charts) != 2 || len(f.calls) != 2 {
+		t.Errorf("charts %v, calls %v", v.Charts, f.calls)
+	}
+	c.SetBand(8) // a redraw
+	if len(f.calls) != 4 {
+		t.Errorf("every redraw asks again, so the live point follows the clock: %d calls", len(f.calls))
+	}
+}

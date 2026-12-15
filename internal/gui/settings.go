@@ -27,6 +27,8 @@ const (
 	PrefServePort = "servePort"
 	// PrefShowTray: show the icon in the menu bar or tray. It is read when pacenotch starts.
 	PrefShowTray = "showTray"
+	// PrefShowCharts: the delta charts under the bars.
+	PrefShowCharts = "showCharts"
 )
 
 // Appearance values.
@@ -79,6 +81,8 @@ type Settings struct {
 	// ShowTray shows the icon in the menu bar or tray. Fyne cannot remove it while the app
 	// runs, so a change applies the next time pacenotch starts.
 	ShowTray bool
+	// ShowCharts shows the delta charts under the bars (off until asked for).
+	ShowCharts bool
 }
 
 // DefaultSettings are used for anything not saved yet.
@@ -131,6 +135,7 @@ func LoadSettings(st Store) Settings {
 		Serve:        st.BoolWithFallback(PrefServe, d.Serve),
 		ServePort:    st.IntWithFallback(PrefServePort, d.ServePort),
 		ShowTray:     st.BoolWithFallback(PrefShowTray, d.ShowTray),
+		ShowCharts:   st.BoolWithFallback(PrefShowCharts, d.ShowCharts),
 	}
 	if !validPort(s.ServePort) {
 		s.ServePort = d.ServePort
@@ -160,6 +165,7 @@ func SaveSettings(st Store, s Settings) {
 	st.SetBool(PrefServe, s.Serve)
 	st.SetInt(PrefServePort, s.ServePort)
 	st.SetBool(PrefShowTray, s.ShowTray)
+	st.SetBool(PrefShowCharts, s.ShowCharts)
 }
 
 // Overrides are command-line flags: they apply to this session and are never saved.
@@ -227,6 +233,7 @@ func (m *SettingsModel) Update(change func(*Settings)) (before, after Settings, 
 	saved.Notify, saved.Theme, saved.ShowInDock = next.Notify, next.Theme, next.ShowInDock
 	saved.RefreshToken, saved.CheckUpdates = next.RefreshToken, next.CheckUpdates
 	saved.Serve, saved.ServePort = next.Serve, next.ServePort
+	saved.ShowCharts = next.ShowCharts
 	if next.ShowTray != before.ShowTray {
 		saved.ShowTray, o.NoTray = next.ShowTray, false
 	}

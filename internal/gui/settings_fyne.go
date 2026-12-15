@@ -19,6 +19,7 @@ const (
 	LabelTheme        = "Appearance"
 	LabelDock         = "Dock"
 	LabelTray         = "Tray icon"
+	LabelCharts       = "Charts"
 	LabelRefreshToken = "Expired token"
 	LabelLogin        = "Login"
 	LabelUpdates      = "Updates"
@@ -31,7 +32,7 @@ func (u *UI) ShowSettings() {
 	if u.settingsWin == nil {
 		u.settingsWin = u.App.NewWindow("pacenotch settings")
 		u.settingsWin.SetCloseIntercept(u.settingsWin.Hide)
-		u.settingsWin.Resize(fyne.NewSize(500, 760))
+		u.settingsWin.Resize(fyne.NewSize(500, 820))
 	}
 	u.settingsWin.SetContent(u.settingsContent())
 	u.settingsWin.Show()
@@ -84,6 +85,11 @@ func (u *UI) settingsContent() fyne.CanvasObject {
 		&widget.FormItem{Text: LabelTTL, Widget: ttl, HintText: ttlHint},
 		&widget.FormItem{Text: LabelNotify, Widget: check("When 7d all models goes ahead of pace", s.Notify, func(s *Settings, v bool) { s.Notify = v })},
 		&widget.FormItem{Text: LabelCompact, Widget: check("Compact: one line per window", s.Compact, func(s *Settings, v bool) { s.Compact = v })},
+		&widget.FormItem{
+			Text:     LabelCharts,
+			Widget:   check("Show the delta charts under the bars", s.ShowCharts, func(s *Settings, v bool) { s.ShowCharts = v }),
+			HintText: "the history builds up while pacenotch runs",
+		},
 		&widget.FormItem{Text: LabelTheme, Widget: theme},
 	)
 	place := "tray"
