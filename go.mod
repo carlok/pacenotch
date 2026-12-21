@@ -3,7 +3,7 @@ module github.com/carlok/pacenotch
 go 1.27.5
 
 require (
-	fyne.io/fyne/v2 v2.8.4
+	fyne.io/fyne/v2 v2.8.5
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
 )

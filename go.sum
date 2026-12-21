@@ -1,5 +1,5 @@
-fyne.io/fyne/v2 v2.8.4 h1:ItZvWxeSafIjAbd/6sOf1E5aKrI+FaHQU4zxYOv8IBI=
-fyne.io/fyne/v2 v2.8.4/go.mod h1:kmfyJRefPv3Eh4673sdOdPFPRTZygrWl/9lHmCWK/Rc=
+fyne.io/fyne/v2 v2.8.5 h1:3zHYuOS5AhZIEeiKG+QadgvYHqE5R9dxhl5GVUIZxvY=
+fyne.io/fyne/v2 v2.8.5/go.mod h1:kmfyJRefPv3Eh4673sdOdPFPRTZygrWl/9lHmCWK/Rc=
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/anthonynsimon/bild v0.14.0 h1:IFRkmKdNdqmexXHfEU7rPlAmdUZ8BDZEGtGHDnGWync=
